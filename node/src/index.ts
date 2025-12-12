@@ -1,33 +1,29 @@
 import { Logger, LoggerEmitter } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
-import { workerBin, Worker, WorkerSettings } from './Worker';
-import * as utils from './utils';
+import type {
+	Observer,
+	ObserverEvents,
+	LogEventListeners,
+	Index,
+} from './indexTypes';
+import type { Worker, WorkerSettings } from './WorkerTypes';
+import { WorkerImpl, defaultWorkerBin as workerBin } from './Worker';
 import { supportedRtpCapabilities } from './supportedRtpCapabilities';
-import { RtpCapabilities } from './RtpParameters';
-
-import * as types from './types';
+import type { RouterRtpCapabilities } from './rtpParametersTypes';
+import { parseScalabilityMode } from './scalabilityModesUtils';
+import type { AppData } from './types';
+import * as utils from './utils';
 
 /**
  * Expose all types.
  */
-export { types };
+export type * as types from './types';
 
 /**
  * Expose mediasoup version.
  */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 export const version: string = require('../../package.json').version;
-
-/**
- * Expose parseScalabilityMode() function.
- */
-export { parse as parseScalabilityMode } from './scalabilityModes';
-
-export type Observer = EnhancedEventEmitter<ObserverEvents>;
-
-export type ObserverEvents = {
-	newworker: [Worker];
-};
 
 const observer: Observer = new EnhancedEventEmitter<ObserverEvents>();
 
@@ -37,20 +33,11 @@ const observer: Observer = new EnhancedEventEmitter<ObserverEvents>();
 export { observer };
 
 /**
- * Full path of the mediasoup-worker binary.
+ * Absolute path of the mediasoup-worker binary.
  */
-export { workerBin };
+export { defaultWorkerBin as workerBin } from './Worker';
 
 const logger = new Logger();
-
-/**
- * Event listeners for mediasoup generated logs.
- */
-export type LogEventListeners = {
-	ondebug?: (namespace: string, log: string) => void;
-	onwarn?: (namespace: string, log: string) => void;
-	onerror?: (namespace: string, log: string, error?: Error) => void;
-};
 
 /**
  * Set event listeners for mediasoup generated logs. If called with no arguments
@@ -104,15 +91,15 @@ export function setLogEventListeners(listeners?: LogEventListeners): void {
 /**
  * Create a Worker.
  */
-export async function createWorker<
-	WorkerAppData extends types.AppData = types.AppData,
->({
+export async function createWorker<WorkerAppData extends AppData = AppData>({
 	logLevel = 'error',
 	logTags,
 	rtcMinPort = 10000,
 	rtcMaxPort = 59999,
 	dtlsCertificateFile,
 	dtlsPrivateKeyFile,
+	// eslint-disable-next-line no-shadow
+	workerBin,
 	libwebrtcFieldTrials,
 	disableLiburing,
 	appData,
@@ -123,13 +110,14 @@ export async function createWorker<
 		throw new TypeError('if given, appData must be an object');
 	}
 
-	const worker: Worker<WorkerAppData> = new Worker({
+	const worker: Worker<WorkerAppData> = new WorkerImpl({
 		logLevel,
 		logTags,
 		rtcMinPort,
 		rtcMaxPort,
 		dtlsCertificateFile,
 		dtlsPrivateKeyFile,
+		workerBin,
 		libwebrtcFieldTrials,
 		disableLiburing,
 		appData,
@@ -150,6 +138,31 @@ export async function createWorker<
 /**
  * Get a cloned copy of the mediasoup supported RTP capabilities.
  */
-export function getSupportedRtpCapabilities(): RtpCapabilities {
-	return utils.clone<RtpCapabilities>(supportedRtpCapabilities);
+export function getSupportedRtpCapabilities(): RouterRtpCapabilities {
+	return utils.clone<RouterRtpCapabilities>(supportedRtpCapabilities);
 }
+
+/**
+ * Expose parseScalabilityMode() function.
+ */
+export { parseScalabilityMode } from './scalabilityModesUtils';
+
+/**
+ * Expose extras module.
+ */
+export * as extras from './extras';
+
+// NOTE: This constant of type Index is created just to check at TypeScript
+// level that everything exported here (all but TS types) matches the Index
+// interface exposed by indexTypes.ts.
+//
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const indexImpl: Index = {
+	version,
+	observer,
+	workerBin,
+	setLogEventListeners,
+	createWorker,
+	getSupportedRtpCapabilities,
+	parseScalabilityMode,
+};

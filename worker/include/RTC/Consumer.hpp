@@ -5,25 +5,25 @@
 #include "Channel/ChannelRequest.hpp"
 #include "Channel/ChannelSocket.hpp"
 #include "FBS/consumer.h"
+#include "RTC/ConsumerTypes.hpp"
 #include "RTC/RTCP/CompoundPacket.hpp"
-#include "RTC/RTCP/FeedbackPs.hpp"
-#include "RTC/RTCP/FeedbackPsFir.hpp"
-#include "RTC/RTCP/FeedbackPsPli.hpp"
 #include "RTC/RTCP/FeedbackRtpNack.hpp"
 #include "RTC/RTCP/ReceiverReport.hpp"
 #include "RTC/RtpDictionaries.hpp"
 #include "RTC/RtpHeaderExtensionIds.hpp"
 #include "RTC/RtpPacket.hpp"
-#include "RTC/RtpStream.hpp"
 #include "RTC/RtpStreamRecv.hpp"
 #include "RTC/RtpStreamSend.hpp"
 #include "RTC/Shared.hpp"
+#include "RTC/SharedRtpPacket.hpp"
 #include <absl/container/flat_hash_set.h>
 #include <string>
 #include <vector>
 
 namespace RTC
 {
+	using namespace ConsumerTypes;
+
 	class Consumer : public Channel::ChannelSocket::RequestHandler
 	{
 	public:
@@ -40,13 +40,6 @@ namespace RTC
 			virtual void OnConsumerNeedZeroBitrate(RTC::Consumer* consumer)                         = 0;
 			virtual void OnConsumerProducerClosed(RTC::Consumer* consumer)                          = 0;
 			virtual void OnConsumerChangeProducer(RTC::Consumer* consumer, const std::string& producerId) = 0;
-		};
-
-	public:
-		struct Layers
-		{
-			int16_t spatial{ -1 };
-			int16_t temporal{ -1 };
 		};
 
 	private:
@@ -95,10 +88,10 @@ namespace RTC
 		{
 			return this->type;
 		}
-		virtual Layers GetPreferredLayers() const
+		virtual VideoLayers GetPreferredLayers() const
 		{
 			// By default return 1:1.
-			Consumer::Layers layers;
+			VideoLayers layers;
 
 			return layers;
 		}
@@ -148,13 +141,13 @@ namespace RTC
 		{
 			this->externallyManagedBitrate = true;
 		}
-		virtual uint8_t GetBitratePriority() const                          = 0;
-		virtual uint32_t IncreaseLayer(uint32_t bitrate, bool considerLoss) = 0;
-		virtual void ApplyLayers()                                          = 0;
-		virtual uint32_t GetDesiredBitrate() const                          = 0;
-		virtual void SendRtpPacket(RTC::RtpPacket* packet, std::shared_ptr<RTC::RtpPacket>& sharedPacket) = 0;
-		virtual bool GetRtcp(RTC::RTCP::CompoundPacket* packet, uint64_t nowMs) = 0;
-		virtual const std::vector<RTC::RtpStreamSend*>& GetRtpStreams() const   = 0;
+		virtual uint8_t GetBitratePriority() const                                             = 0;
+		virtual uint32_t IncreaseLayer(uint32_t bitrate, bool considerLoss)                    = 0;
+		virtual void ApplyLayers()                                                             = 0;
+		virtual uint32_t GetDesiredBitrate() const                                             = 0;
+		virtual void SendRtpPacket(RTC::RtpPacket* packet, RTC::SharedRtpPacket& sharedPacket) = 0;
+		virtual bool GetRtcp(RTC::RTCP::CompoundPacket* packet, uint64_t nowMs)                = 0;
+		virtual const std::vector<RTC::RtpStreamSend*>& GetRtpStreams() const                  = 0;
 		virtual void NeedWorstRemoteFractionLost(uint32_t mappedSsrc, uint8_t& worstRemoteFractionLost) = 0;
 		virtual void ReceiveNack(RTC::RTCP::FeedbackRtpNackPacket* nackPacket) = 0;
 		virtual void ReceiveKeyFrameRequest(
@@ -184,7 +177,7 @@ namespace RTC
 
 	public:
 		// Passed by argument.
-		const std::string id;
+		std::string id;
 		std::string producerId;
 
 	protected:

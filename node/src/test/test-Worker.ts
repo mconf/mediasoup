@@ -3,13 +3,13 @@ import * as process from 'node:process';
 import * as path from 'node:path';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import { WorkerEvents } from '../types';
+import type { WorkerEvents } from '../types';
 import { InvalidStateError } from '../errors';
 
-test('Worker.workerBin matches mediasoup-worker absolute path', () => {
-	const workerBin = process.env.MEDIASOUP_WORKER_BIN
-		? process.env.MEDIASOUP_WORKER_BIN
-		: process.env.MEDIASOUP_BUILDTYPE === 'Debug'
+test('mediasoup.workerBin matches mediasoup-worker absolute path', () => {
+	const workerBin = process.env['MEDIASOUP_WORKER_BIN']
+		? process.env['MEDIASOUP_WORKER_BIN']
+		: process.env['MEDIASOUP_BUILDTYPE'] === 'Debug'
 			? path.join(
 					__dirname,
 					'..',
@@ -34,7 +34,7 @@ test('Worker.workerBin matches mediasoup-worker absolute path', () => {
 	expect(mediasoup.workerBin).toBe(workerBin);
 });
 
-test('createWorker() succeeds', async () => {
+test('mediasoup.createWorker() succeeds', async () => {
 	const onObserverNewWorker = jest.fn();
 
 	mediasoup.observer.once('newworker', onObserverNewWorker);
@@ -43,9 +43,10 @@ test('createWorker() succeeds', async () => {
 
 	expect(onObserverNewWorker).toHaveBeenCalledTimes(1);
 	expect(onObserverNewWorker).toHaveBeenCalledWith(worker1);
-	expect(worker1.constructor.name).toBe('Worker');
+	expect(worker1.constructor.name).toBe('WorkerImpl');
 	expect(typeof worker1.pid).toBe('number');
 	expect(worker1.closed).toBe(false);
+	expect(worker1.subprocessClosed).toBe(false);
 	expect(worker1.died).toBe(false);
 
 	worker1.close();
@@ -53,6 +54,7 @@ test('createWorker() succeeds', async () => {
 	await enhancedOnce<WorkerEvents>(worker1, 'subprocessclose');
 
 	expect(worker1.closed).toBe(true);
+	expect(worker1.subprocessClosed).toBe(true);
 	expect(worker1.died).toBe(false);
 
 	const worker2 = await mediasoup.createWorker<{ foo: number; bar?: string }>({
@@ -67,9 +69,10 @@ test('createWorker() succeeds', async () => {
 		appData: { foo: 456 },
 	});
 
-	expect(worker2.constructor.name).toBe('Worker');
+	expect(worker2.constructor.name).toBe('WorkerImpl');
 	expect(typeof worker2.pid).toBe('number');
 	expect(worker2.closed).toBe(false);
+	expect(worker2.subprocessClosed).toBe(false);
 	expect(worker2.died).toBe(false);
 	expect(worker2.appData).toEqual({ foo: 456 });
 
@@ -78,10 +81,11 @@ test('createWorker() succeeds', async () => {
 	await enhancedOnce<WorkerEvents>(worker2, 'subprocessclose');
 
 	expect(worker2.closed).toBe(true);
+	expect(worker2.subprocessClosed).toBe(true);
 	expect(worker2.died).toBe(false);
 }, 2000);
 
-test('createWorker() with wrong settings rejects with TypeError', async () => {
+test('mediasoup.createWorker() with wrong settings rejects with TypeError', async () => {
 	// @ts-expect-error --- Testing purposes.
 	await expect(mediasoup.createWorker({ logLevel: 'chicken' })).rejects.toThrow(
 		TypeError
@@ -107,7 +111,13 @@ test('createWorker() with wrong settings rejects with TypeError', async () => {
 	await expect(
 		// @ts-expect-error --- Testing purposes.
 		mediasoup.createWorker({ appData: 'NOT-AN-OBJECT' })
-	).rejects.toThrow(TypeError);
+	).rejects.toBeInstanceOf(TypeError);
+}, 2000);
+
+test('mediasoup.createWorker() with wrong `workerBin` rejects with Error', async () => {
+	await expect(
+		mediasoup.createWorker({ workerBin: '/tmp/foo/mediasoup-worker' })
+	).rejects.toBeInstanceOf(Error);
 }, 2000);
 
 test('worker.updateSettings() succeeds', async () => {
@@ -148,7 +158,11 @@ test('worker.updateSettings() rejects with InvalidStateError if closed', async (
 }, 2000);
 
 test('worker.dump() succeeds', async () => {
-	const worker = await mediasoup.createWorker();
+	const worker = await mediasoup.createWorker({
+		// Just for testing purposes. This does nothing since by default
+		// `mediasoup.workerBin` is used.
+		workerBin: mediasoup.workerBin,
+	});
 
 	await expect(worker.dump()).resolves.toMatchObject({
 		pid: worker.pid,
@@ -194,10 +208,11 @@ test('worker.close() succeeds', async () => {
 
 	expect(onObserverClose).toHaveBeenCalledTimes(1);
 	expect(worker.closed).toBe(true);
+	expect(worker.subprocessClosed).toBe(true);
 	expect(worker.died).toBe(false);
 }, 2000);
 
-test('Worker emits "died" if worker process died unexpectedly', async () => {
+test('Worker emits "died" if mediasoup-worker process died unexpectedly', async () => {
 	let onDied: ReturnType<typeof jest.fn>;
 	let onObserverClose: ReturnType<typeof jest.fn>;
 
@@ -226,13 +241,10 @@ test('Worker emits "died" if worker process died unexpectedly', async () => {
 		process.kill(worker1.pid, 'SIGINT');
 	});
 
-	if (!worker1.subprocessClosed) {
-		await enhancedOnce<WorkerEvents>(worker1, 'subprocessclose');
-	}
-
 	expect(onDied).toHaveBeenCalledTimes(1);
 	expect(onObserverClose).toHaveBeenCalledTimes(1);
 	expect(worker1.closed).toBe(true);
+	expect(worker1.subprocessClosed).toBe(true);
 	expect(worker1.died).toBe(true);
 
 	const worker2 = await mediasoup.createWorker({ logLevel: 'warn' });
@@ -260,13 +272,10 @@ test('Worker emits "died" if worker process died unexpectedly', async () => {
 		process.kill(worker2.pid, 'SIGTERM');
 	});
 
-	if (!worker2.subprocessClosed) {
-		await enhancedOnce<WorkerEvents>(worker2, 'subprocessclose');
-	}
-
 	expect(onDied).toHaveBeenCalledTimes(1);
 	expect(onObserverClose).toHaveBeenCalledTimes(1);
 	expect(worker2.closed).toBe(true);
+	expect(worker2.subprocessClosed).toBe(true);
 	expect(worker2.died).toBe(true);
 
 	const worker3 = await mediasoup.createWorker({ logLevel: 'warn' });
@@ -294,20 +303,17 @@ test('Worker emits "died" if worker process died unexpectedly', async () => {
 		process.kill(worker3.pid, 'SIGKILL');
 	});
 
-	if (!worker3.subprocessClosed) {
-		await enhancedOnce<WorkerEvents>(worker3, 'subprocessclose');
-	}
-
 	expect(onDied).toHaveBeenCalledTimes(1);
 	expect(onObserverClose).toHaveBeenCalledTimes(1);
 	expect(worker3.closed).toBe(true);
+	expect(worker3.subprocessClosed).toBe(true);
 	expect(worker3.died).toBe(true);
 }, 5000);
 
 // Windows doesn't have some signals such as SIGPIPE, SIGALRM, SIGUSR1, SIGUSR2
 // so we just skip this test in Windows.
 if (os.platform() !== 'win32') {
-	test('worker process ignores PIPE, HUP, ALRM, USR1 and USR2 signals', async () => {
+	test('mediasoup-worker process ignores PIPE, HUP, ALRM, USR1 and USR2 signals', async () => {
 		const worker = await mediasoup.createWorker({ logLevel: 'warn' });
 
 		await new Promise<void>((resolve, reject) => {
@@ -321,10 +327,12 @@ if (os.platform() !== 'win32') {
 
 			setTimeout(() => {
 				expect(worker.closed).toBe(false);
+				expect(worker.subprocessClosed).toBe(false);
+				expect(worker.died).toBe(false);
 
-				worker.close();
 				worker.on('subprocessclose', resolve);
+				worker.close();
 			}, 2000);
 		});
-	}, 3000);
+	}, 4000);
 }

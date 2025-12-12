@@ -1,7 +1,8 @@
 import * as flatbuffers from 'flatbuffers';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import { WorkerEvents, ConsumerEvents } from '../types';
+import type { WorkerEvents, ConsumerEvents } from '../types';
+import type { ConsumerImpl } from '../Consumer';
 import { UnsupportedError } from '../errors';
 import * as utils from '../utils';
 import {
@@ -12,7 +13,7 @@ import {
 import * as FbsConsumer from '../fbs/consumer';
 
 type TestContext = {
-	mediaCodecs: mediasoup.types.RtpCodecCapability[];
+	mediaCodecs: mediasoup.types.RouterRtpCodecCapability[];
 	audioProducerOptions: mediasoup.types.ProducerOptions;
 	videoProducerOptions: mediasoup.types.ProducerOptions;
 	consumerDeviceCapabilities: mediasoup.types.RtpCapabilities;
@@ -25,7 +26,7 @@ type TestContext = {
 };
 
 const ctx: TestContext = {
-	mediaCodecs: utils.deepFreeze<mediasoup.types.RtpCodecCapability[]>([
+	mediaCodecs: utils.deepFreeze<mediasoup.types.RouterRtpCodecCapability[]>([
 		{
 			kind: 'audio',
 			mimeType: 'audio/opus',
@@ -84,6 +85,7 @@ const ctx: TestContext = {
 			rtcp: {
 				cname: 'FOOBAR',
 			},
+			msid: '1111-1111-1111-1111 2222-2222-2222-2222',
 		},
 		appData: { foo: 1, bar: '2' },
 	}),
@@ -208,19 +210,19 @@ const ctx: TestContext = {
 				{
 					kind: 'audio',
 					uri: 'urn:ietf:params:rtp-hdrext:ssrc-audio-level',
-					preferredId: 10,
+					preferredId: 6,
 					preferredEncrypt: false,
 				},
 				{
 					kind: 'video',
 					uri: 'urn:3gpp:video-orientation',
-					preferredId: 11,
+					preferredId: 8,
 					preferredEncrypt: false,
 				},
 				{
 					kind: 'video',
 					uri: 'urn:ietf:params:rtp-hdrext:toffset',
-					preferredId: 12,
+					preferredId: 9,
 					preferredEncrypt: false,
 				},
 			],
@@ -293,6 +295,9 @@ test('transport.consume() succeeds', async () => {
 		},
 		rtcpFeedback: [],
 	});
+	expect(audioConsumer.rtpParameters.msid).toBe(
+		'1111-1111-1111-1111 2222-2222-2222-2222'
+	);
 	expect(audioConsumer.type).toBe('simple');
 	expect(audioConsumer.paused).toBe(false);
 	expect(audioConsumer.producerPaused).toBe(false);
@@ -379,6 +384,7 @@ test('transport.consume() succeeds', async () => {
 		parameters: { apt: 103 },
 		rtcpFeedback: [],
 	});
+	expect(videoConsumer.rtpParameters.msid).toBe(undefined);
 	expect(videoConsumer.type).toBe('simulcast');
 	expect(videoConsumer.paused).toBe(true);
 	expect(videoConsumer.producerPaused).toBe(true);
@@ -612,17 +618,17 @@ test('consumer.dump() succeeds', async () => {
 	expect(typeof dump1.rtpParameters).toBe('object');
 	expect(Array.isArray(dump1.rtpParameters.codecs)).toBe(true);
 	expect(dump1.rtpParameters.codecs.length).toBe(1);
-	expect(dump1.rtpParameters.codecs[0].mimeType).toBe('audio/opus');
-	expect(dump1.rtpParameters.codecs[0].payloadType).toBe(100);
-	expect(dump1.rtpParameters.codecs[0].clockRate).toBe(48000);
-	expect(dump1.rtpParameters.codecs[0].channels).toBe(2);
-	expect(dump1.rtpParameters.codecs[0].parameters).toEqual({
+	expect(dump1.rtpParameters.codecs[0]!.mimeType).toBe('audio/opus');
+	expect(dump1.rtpParameters.codecs[0]!.payloadType).toBe(100);
+	expect(dump1.rtpParameters.codecs[0]!.clockRate).toBe(48000);
+	expect(dump1.rtpParameters.codecs[0]!.channels).toBe(2);
+	expect(dump1.rtpParameters.codecs[0]!.parameters).toEqual({
 		useinbandfec: 1,
 		usedtx: 1,
 		foo: 222.222,
 		bar: '333',
 	});
-	expect(dump1.rtpParameters.codecs[0].rtcpFeedback).toEqual([]);
+	expect(dump1.rtpParameters.codecs[0]!.rtcpFeedback).toEqual([]);
 	expect(Array.isArray(dump1.rtpParameters.headerExtensions)).toBe(true);
 	expect(dump1.rtpParameters.headerExtensions!.length).toBe(3);
 	expect(dump1.rtpParameters.headerExtensions).toEqual([
@@ -640,7 +646,7 @@ test('consumer.dump() succeeds', async () => {
 		},
 		{
 			uri: 'urn:ietf:params:rtp-hdrext:ssrc-audio-level',
-			id: 10,
+			id: 6,
 			parameters: {},
 			encrypt: false,
 		},
@@ -650,15 +656,18 @@ test('consumer.dump() succeeds', async () => {
 	expect(dump1.rtpParameters.encodings).toEqual([
 		expect.objectContaining({
 			codecPayloadType: 100,
-			ssrc: audioConsumer.rtpParameters.encodings?.[0].ssrc,
+			ssrc: audioConsumer.rtpParameters.encodings![0]!.ssrc,
 		}),
 	]);
+	expect(dump1.rtpParameters.msid).toBe(
+		'1111-1111-1111-1111 2222-2222-2222-2222'
+	);
 	expect(dump1.type).toBe('simple');
 	expect(Array.isArray(dump1.consumableRtpEncodings)).toBe(true);
 	expect(dump1.consumableRtpEncodings!.length).toBe(1);
 	expect(dump1.consumableRtpEncodings).toEqual([
 		expect.objectContaining({
-			ssrc: ctx.audioProducer!.consumableRtpParameters.encodings?.[0].ssrc,
+			ssrc: ctx.audioProducer!.consumableRtpParameters.encodings![0]!.ssrc,
 		}),
 	]);
 	expect(dump1.supportedCodecPayloadTypes).toEqual([100]);
@@ -679,15 +688,15 @@ test('consumer.dump() succeeds', async () => {
 	expect(typeof dump2.rtpParameters).toBe('object');
 	expect(Array.isArray(dump2.rtpParameters.codecs)).toBe(true);
 	expect(dump2.rtpParameters.codecs.length).toBe(2);
-	expect(dump2.rtpParameters.codecs[0].mimeType).toBe('video/H264');
-	expect(dump2.rtpParameters.codecs[0].payloadType).toBe(103);
-	expect(dump2.rtpParameters.codecs[0].clockRate).toBe(90000);
-	expect(dump2.rtpParameters.codecs[0].channels).toBeUndefined();
-	expect(dump2.rtpParameters.codecs[0].parameters).toEqual({
+	expect(dump2.rtpParameters.codecs[0]!.mimeType).toBe('video/H264');
+	expect(dump2.rtpParameters.codecs[0]!.payloadType).toBe(103);
+	expect(dump2.rtpParameters.codecs[0]!.clockRate).toBe(90000);
+	expect(dump2.rtpParameters.codecs[0]!.channels).toBeUndefined();
+	expect(dump2.rtpParameters.codecs[0]!.parameters).toEqual({
 		'packetization-mode': 1,
 		'profile-level-id': '4d0032',
 	});
-	expect(dump2.rtpParameters.codecs[0].rtcpFeedback).toEqual([
+	expect(dump2.rtpParameters.codecs[0]!.rtcpFeedback).toEqual([
 		{ type: 'nack' },
 		{ type: 'nack', parameter: 'pli' },
 		{ type: 'ccm', parameter: 'fir' },
@@ -710,13 +719,13 @@ test('consumer.dump() succeeds', async () => {
 		},
 		{
 			uri: 'urn:3gpp:video-orientation',
-			id: 11,
+			id: 8,
 			parameters: {},
 			encrypt: false,
 		},
 		{
 			uri: 'urn:ietf:params:rtp-hdrext:toffset',
-			id: 12,
+			id: 9,
 			parameters: {},
 			encrypt: false,
 		},
@@ -726,36 +735,37 @@ test('consumer.dump() succeeds', async () => {
 	expect(dump2.rtpParameters.encodings).toMatchObject([
 		{
 			codecPayloadType: 103,
-			ssrc: videoConsumer.rtpParameters.encodings?.[0].ssrc,
+			ssrc: videoConsumer.rtpParameters.encodings![0]!.ssrc,
 			rtx: {
-				ssrc: videoConsumer.rtpParameters.encodings?.[0].rtx?.ssrc,
+				ssrc: videoConsumer.rtpParameters.encodings![0]!.rtx?.ssrc,
 			},
 			scalabilityMode: 'L4T5',
 		},
 	]);
+	expect(dump2.rtpParameters.msid).toBe(undefined);
 	expect(Array.isArray(dump2.consumableRtpEncodings)).toBe(true);
 	expect(dump2.consumableRtpEncodings!.length).toBe(4);
 	expect(dump2.consumableRtpEncodings![0]).toEqual(
 		expect.objectContaining({
-			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings?.[0].ssrc,
+			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![0]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
 	expect(dump2.consumableRtpEncodings![1]).toEqual(
 		expect.objectContaining({
-			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings?.[1].ssrc,
+			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![1]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
 	expect(dump2.consumableRtpEncodings![2]).toEqual(
 		expect.objectContaining({
-			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings?.[2].ssrc,
+			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![2]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
 	expect(dump2.consumableRtpEncodings![3]).toEqual(
 		expect.objectContaining({
-			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings?.[3].ssrc,
+			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![3]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
@@ -776,7 +786,7 @@ test('consumer.getStats() succeeds', async () => {
 			type: 'outbound-rtp',
 			kind: 'audio',
 			mimeType: 'audio/opus',
-			ssrc: audioConsumer.rtpParameters.encodings?.[0].ssrc,
+			ssrc: audioConsumer.rtpParameters.encodings![0]!.ssrc,
 		}),
 	]);
 
@@ -790,7 +800,7 @@ test('consumer.getStats() succeeds', async () => {
 			type: 'outbound-rtp',
 			kind: 'video',
 			mimeType: 'video/H264',
-			ssrc: videoConsumer.rtpParameters.encodings?.[0].ssrc,
+			ssrc: videoConsumer.rtpParameters.encodings![0]!.ssrc,
 		}),
 	]);
 }, 2000);
@@ -975,7 +985,7 @@ test('consumer.enableTraceEvent() succeed', async () => {
 
 	expect(dump1.traceEventTypes).toEqual(expect.arrayContaining(['rtp', 'pli']));
 
-	await audioConsumer.enableTraceEvent([]);
+	await audioConsumer.enableTraceEvent();
 
 	const dump2 = await audioConsumer.dump();
 
@@ -1052,8 +1062,8 @@ test('Consumer emits "score"', async () => {
 		rtpCapabilities: ctx.consumerDeviceCapabilities,
 	});
 
-	// Private API.
-	const channel = audioConsumer.channelForTesting;
+	// API not exposed in the interface.
+	const channel = (audioConsumer as ConsumerImpl).channelForTesting;
 	const onScore = jest.fn();
 
 	audioConsumer.on('score', onScore);

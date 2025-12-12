@@ -27,16 +27,12 @@ namespace RTC
 		};
 
 	public:
-		static bool IsSeqLowerThan(T lhs, T rhs);
 		static bool IsSeqHigherThan(T lhs, T rhs);
-
-	private:
-		static const SeqLowerThan isSeqLowerThan;   // NOLINT(readability-identifier-naming)
-		static const SeqHigherThan isSeqHigherThan; // NOLINT(readability-identifier-naming)
+		static bool IsSeqLowerThan(T lhs, T rhs);
 
 	public:
 		SeqManager() = default;
-		SeqManager(T initialOutput);
+		explicit SeqManager(T initialOutput);
 
 	public:
 		void Sync(T input);
@@ -55,6 +51,8 @@ namespace RTC
 		T base{ 0 };
 		T maxOutput{ 0 };
 		T maxInput{ 0 };
+		T maxDropped{ 0 };
+		T maxForwarded{ 0 };
 		std::set<T, SeqLowerThan> dropped;
 	};
 } // namespace RTC

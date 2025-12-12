@@ -74,10 +74,10 @@ namespace RTC
 		};
 
 	public:
-		enum class ReceiveRtpPacketResult
+		enum class ReceiveRtpPacketResult : uint8_t
 		{
-			DISCARDED = 0,
-			MEDIA     = 1,
+			DISCARDED,
+			MEDIA,
 			RETRANSMISSION
 		};
 
@@ -177,7 +177,7 @@ namespace RTC
 
 	public:
 		// Passed by argument.
-		const std::string id;
+		std::string id;
 
 	private:
 		// Passed by argument.
@@ -198,6 +198,7 @@ namespace RTC
 		absl::flat_hash_map<uint32_t, uint32_t> mapMappedSsrcSsrc;
 		struct RTC::RtpHeaderExtensionIds rtpHeaderExtensionIds;
 		bool paused{ false };
+		bool enableMediasoupPacketIdHeaderExtension{ false };
 		RTC::RtpPacket* currentRtpPacket{ nullptr };
 		// Timestamp when last RTCP was sent.
 		uint64_t lastRtcpSentTime{ 0u };

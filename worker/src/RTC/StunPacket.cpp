@@ -3,6 +3,7 @@
 
 #include "RTC/StunPacket.hpp"
 #include "Logger.hpp"
+#include "MediaSoupErrors.hpp"
 #include "Utils.hpp"
 #include <cstdio>  // std::snprintf()
 #include <cstring> // std::memcmp(), std::memcpy()
@@ -280,7 +281,7 @@ namespace RTC
 
 					const uint8_t errorClass  = Utils::Byte::Get1Byte(attrValuePos, 2);
 					const uint8_t errorNumber = Utils::Byte::Get1Byte(attrValuePos, 3);
-					auto errorCode            = static_cast<uint16_t>(errorClass * 100 + errorNumber);
+					auto errorCode            = static_cast<uint16_t>((errorClass * 100) + errorNumber);
 
 					packet->SetErrorCode(errorCode);
 
@@ -309,8 +310,7 @@ namespace RTC
 			}
 
 			// Set next attribute position.
-			pos =
-			  static_cast<size_t>(Utils::Byte::PadTo4Bytes(static_cast<uint16_t>(pos + 4 + attrLength)));
+			pos = Utils::Byte::PadTo4Bytes(pos + 4 + attrLength);
 		}
 
 		// Ensure current position matches the total length.
@@ -361,11 +361,11 @@ namespace RTC
 		MS_TRACE();
 	}
 
-	void StunPacket::Dump() const
+	void StunPacket::Dump(int indentation) const
 	{
 		MS_TRACE();
 
-		MS_DUMP("<StunPacket>");
+		MS_DUMP_CLEAN(indentation, "<StunPacket>");
 
 		std::string klass;
 		switch (this->klass)
@@ -385,47 +385,51 @@ namespace RTC
 		}
 		if (this->method == Method::BINDING)
 		{
-			MS_DUMP("  Binding %s", klass.c_str());
+			MS_DUMP_CLEAN(indentation, "  Binding %s", klass.c_str());
 		}
 		else
 		{
 			// This prints the unknown method number. Example: TURN Allocate => 0x003.
-			MS_DUMP("  %s with unknown method %#.3x", klass.c_str(), static_cast<uint16_t>(this->method));
+			MS_DUMP_CLEAN(
+			  indentation,
+			  "  %s with unknown method %#.3x",
+			  klass.c_str(),
+			  static_cast<uint16_t>(this->method));
 		}
-		MS_DUMP("  size: %zu bytes", this->size);
+		MS_DUMP_CLEAN(indentation, "  size: %zu bytes", this->size);
 
 		auto transactionId1 = Utils::Byte::Get4Bytes(this->transactionId, 0);
 		auto transactionId2 = Utils::Byte::Get8Bytes(this->transactionId, 4);
 
-		MS_DUMP("  transactionId (first 4 bytes): %" PRIu32, transactionId1);
-		MS_DUMP("  transactionId (last 8 bytes): %" PRIu64, transactionId2);
+		MS_DUMP_CLEAN(indentation, "  transaction id (first 4 bytes): %" PRIu32, transactionId1);
+		MS_DUMP_CLEAN(indentation, "  transaction id (last 8 bytes): %" PRIu64, transactionId2);
 		if (this->errorCode != 0u)
 		{
-			MS_DUMP("  errorCode: %" PRIu16, this->errorCode);
+			MS_DUMP_CLEAN(indentation, "  error code: %" PRIu16, this->errorCode);
 		}
 		if (!this->username.empty())
 		{
-			MS_DUMP("  username: %s", this->username.c_str());
+			MS_DUMP_CLEAN(indentation, "  username: %s", this->username.c_str());
 		}
 		if (this->priority != 0u)
 		{
-			MS_DUMP("  priority: %" PRIu32, this->priority);
+			MS_DUMP_CLEAN(indentation, "  priority: %" PRIu32, this->priority);
 		}
 		if (this->iceControlling != 0u)
 		{
-			MS_DUMP("  iceControlling: %" PRIu64, this->iceControlling);
+			MS_DUMP_CLEAN(indentation, "  ice controlling: %" PRIu64, this->iceControlling);
 		}
 		if (this->iceControlled != 0u)
 		{
-			MS_DUMP("  iceControlled: %" PRIu64, this->iceControlled);
+			MS_DUMP_CLEAN(indentation, "  ice controlled: %" PRIu64, this->iceControlled);
 		}
 		if (this->hasUseCandidate)
 		{
-			MS_DUMP("  useCandidate: yes");
+			MS_DUMP_CLEAN(indentation, "  use candidate: yes");
 		}
 		if (!this->software.empty())
 		{
-			MS_DUMP("  software: %s", this->software.c_str());
+			MS_DUMP_CLEAN(indentation, "  software: %s", this->software.c_str());
 		}
 		if (this->xorMappedAddress != nullptr)
 		{
@@ -435,7 +439,7 @@ namespace RTC
 
 			Utils::IP::GetAddressInfo(this->xorMappedAddress, family, ip, port);
 
-			MS_DUMP("  xorMappedAddress: %s : %" PRIu16, ip.c_str(), port);
+			MS_DUMP_CLEAN(indentation, "  xor mapped address: %s : %" PRIu16, ip.c_str(), port);
 		}
 		if (this->messageIntegrity != nullptr)
 		{
@@ -446,14 +450,14 @@ namespace RTC
 				std::snprintf(messageIntegrity + (i * 2), 3, "%.2x", this->messageIntegrity[i]);
 			}
 
-			MS_DUMP("  messageIntegrity: %s", messageIntegrity);
+			MS_DUMP_CLEAN(indentation, "  message integrity: %s", messageIntegrity);
 		}
 		if (this->hasFingerprint)
 		{
-			MS_DUMP("  fingerprint: yes");
+			MS_DUMP_CLEAN(indentation, "  fingerprint: yes");
 		}
 
-		MS_DUMP("</StunPacket>");
+		MS_DUMP_CLEAN(indentation, "</StunPacket>");
 	}
 
 	void StunPacket::SetPassword(const std::string& password)
@@ -630,7 +634,7 @@ namespace RTC
 
 		if (!this->username.empty())
 		{
-			usernamePaddedLen = Utils::Byte::PadTo4Bytes(static_cast<uint16_t>(this->username.length()));
+			usernamePaddedLen = Utils::Byte::PadTo4Bytes(this->username.length());
 			this->size += 4 + usernamePaddedLen;
 		}
 
@@ -839,6 +843,12 @@ namespace RTC
 					pos += 4 + 20;
 
 					break;
+				}
+
+				// This cannot happen.
+				default:
+				{
+					MS_THROW_ERROR("unknown IP family");
 				}
 			}
 		}

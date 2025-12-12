@@ -36,7 +36,7 @@ namespace RTC
 
 		public:
 			static const size_t HeaderSize = 8;
-			static const FeedbackPs::MessageType messageType{ FeedbackPs::MessageType::FIR };
+			static const FeedbackPs::MessageType MessageType{ FeedbackPs::MessageType::FIR };
 
 		public:
 			explicit FeedbackPsFirItem(Header* header) : header(header)
@@ -50,7 +50,7 @@ namespace RTC
 
 			uint32_t GetSsrc() const
 			{
-				return uint32_t{ ntohl(this->header->ssrc) };
+				return ntohl(this->header->ssrc);
 			}
 			uint8_t GetSequenceNumber() const
 			{
@@ -59,7 +59,7 @@ namespace RTC
 
 			/* Virtual methods inherited from FeedbackItem. */
 		public:
-			void Dump() const override;
+			void Dump(int indentation = 0) const override;
 			size_t Serialize(uint8_t* buffer) override;
 			size_t GetSize() const override
 			{

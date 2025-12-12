@@ -3,10 +3,13 @@ Checks: "*,\
   -altera*,\
   -android*,\
   -boost-use-to-string,\
+  -boost-use-ranges,\
+  -bugprone-branch-clone,\
   -bugprone-easily-swappable-parameters,\
   -bugprone-implicit-widening-of-multiplication-result,\
   -bugprone-lambda-function-name,\
   -bugprone-macro-parentheses,\
+  -bugprone-narrowing-conversions,\
   -bugprone-reserved-identifier,\
   -cert-*,\
   -clang-analyzer-optin.osx.*,\
@@ -18,6 +21,7 @@ Checks: "*,\
   -cppcoreguidelines-avoid-non-const-global-variables,\
   -cppcoreguidelines-avoid-magic-numbers,\
   -cppcoreguidelines-init-variables,\
+  -cppcoreguidelines-narrowing-conversions,\
   -cppcoreguidelines-no-malloc,\
   -cppcoreguidelines-non-private-member-variables-in-classes,\
   -cppcoreguidelines-owning-memory,\
@@ -31,12 +35,17 @@ Checks: "*,\
   -cppcoreguidelines-pro-type-union-access,\
   -cppcoreguidelines-pro-type-vararg,\
   -cppcoreguidelines-special-member-functions,\
+  -hicpp-exception-baseclass,\
+  -hicpp-no-malloc,\
   -fuchsia-default-arguments-calls,\
   -fuchsia-default-arguments-declarations,\
   -fuchsia-overloaded-operator,\
+  -fuchsia-statically-constructed-objects,\
+  -google-build-using-namespace,\
   -google-default-arguments,\
   -google-readability-*,\
   -google-runtime-references,\
+  -google-runtime-int,\
   -google-upgrade-googletest-case,\
   -hicpp-avoid-c-arrays,\
   -hicpp-avoid-goto,\
@@ -60,6 +69,9 @@ Checks: "*,\
   -modernize-pass-by-value,\
   -modernize-use-nodiscard, \
   -modernize-use-trailing-return-type,\
+  -performance-no-int-to-ptr,\
+  -portability-template-virtual-member-function,\
+  -readability-convert-member-functions-to-static,\
   -readability-else-after-return,\
   -readability-function-cognitive-complexity,\
   -readability-identifier-length,\
@@ -67,10 +79,10 @@ Checks: "*,\
   -readability-implicit-bool-conversion,\
   -readability-magic-numbers,\
   -readability-redundant-access-specifiers, \
+  -readability-simplify-boolean-expr,\
   -readability-uppercase-literal-suffix,\
   "
 
-AnalyzeTemporaryDtors: false
 User: mediasoup
 FormatStyle: file
 

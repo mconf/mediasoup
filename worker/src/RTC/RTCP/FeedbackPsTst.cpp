@@ -20,7 +20,7 @@ namespace RTC
 			// Set reserved bits to zero.
 			std::memset(this->header, 0, HeaderSize);
 
-			this->header->ssrc           = uint32_t{ htonl(ssrc) };
+			this->header->ssrc           = htonl(ssrc);
 			this->header->sequenceNumber = sequenceNumber;
 			this->header->index          = index;
 		}
@@ -36,27 +36,27 @@ namespace RTC
 		}
 
 		template<typename T>
-		void FeedbackPsTstItem<T>::Dump() const
+		void FeedbackPsTstItem<T>::Dump(int indentation) const
 		{
 			MS_TRACE();
 
-			MS_DUMP("<FeedbackPsTstItem>");
-			MS_DUMP("  ssrc: %" PRIu32, this->GetSsrc());
-			MS_DUMP("  sequence number: %" PRIu32, this->GetSequenceNumber());
-			MS_DUMP("  index: %" PRIu32, this->GetIndex());
-			MS_DUMP("</FeedbackPsTstItem>");
+			MS_DUMP_CLEAN(indentation, "<FeedbackPsTstItem>");
+			MS_DUMP_CLEAN(indentation, "  ssrc: %" PRIu32, this->GetSsrc());
+			MS_DUMP_CLEAN(indentation, "  sequence number: %" PRIu32, this->GetSequenceNumber());
+			MS_DUMP_CLEAN(indentation, "  index: %" PRIu32, this->GetIndex());
+			MS_DUMP_CLEAN(indentation, "</FeedbackPsTstItem>");
 		}
 
 		/* Specialization for Tstr class. */
 
 		template<>
-		const FeedbackPs::MessageType FeedbackPsTstItem<Tstr>::messageType =
+		const FeedbackPs::MessageType FeedbackPsTstItem<Tstr>::MessageType =
 		  FeedbackPs::MessageType::TSTR;
 
 		/* Specialization for Tstn class. */
 
 		template<>
-		const FeedbackPs::MessageType FeedbackPsTstItem<Tstn>::messageType =
+		const FeedbackPs::MessageType FeedbackPsTstItem<Tstn>::MessageType =
 		  FeedbackPs::MessageType::TSTN;
 
 		// Explicit instantiation to have all definitions in this file.

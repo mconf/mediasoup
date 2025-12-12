@@ -20,23 +20,25 @@ namespace RTC
 		enum class Protocol : uint8_t
 		{
 			UDP = 1,
-			TCP
+			TCP = 2
 		};
 
 		static Protocol ProtocolFromFbs(FBS::Transport::Protocol protocol);
 		static FBS::Transport::Protocol ProtocolToFbs(Protocol protocol);
+		static uint64_t GenerateFnv1aHash(const uint8_t* data, size_t size);
 
 	public:
 		TransportTuple(RTC::UdpSocket* udpSocket, const struct sockaddr* udpRemoteAddr)
-		  : udpSocket(udpSocket), udpRemoteAddr((struct sockaddr*)udpRemoteAddr), protocol(Protocol::UDP)
+		  : udpSocket(udpSocket), udpRemoteAddr(const_cast<struct sockaddr*>(udpRemoteAddr)),
+		    protocol(Protocol::UDP)
 		{
-			SetHash();
+			GenerateHash();
 		}
 
 		explicit TransportTuple(RTC::TcpConnection* tcpConnection)
 		  : tcpConnection(tcpConnection), protocol(Protocol::TCP)
 		{
-			SetHash();
+			GenerateHash();
 		}
 
 		explicit TransportTuple(const TransportTuple* tuple)
@@ -55,14 +57,14 @@ namespace RTC
 
 		flatbuffers::Offset<FBS::Transport::Tuple> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
 
-		void Dump() const;
+		void Dump(int indentation = 0) const;
 
 		void StoreUdpRemoteAddress()
 		{
 			// Clone the given address into our address storage and make the sockaddr
 			// pointer point to it.
 			this->udpRemoteAddrStorage = Utils::IP::CopyAddress(this->udpRemoteAddr);
-			this->udpRemoteAddr        = (struct sockaddr*)&this->udpRemoteAddrStorage;
+			this->udpRemoteAddr        = reinterpret_cast<struct sockaddr*>(&this->udpRemoteAddrStorage);
 		}
 
 		bool Compare(const TransportTuple* tuple) const
@@ -142,6 +144,7 @@ namespace RTC
 
 	private:
 		void SetHash();
+		void GenerateHash();
 
 	public:
 		uint64_t hash{ 0u };
@@ -153,9 +156,7 @@ namespace RTC
 		RTC::TcpConnection* tcpConnection{ nullptr };
 		std::string localAnnouncedAddress;
 		// Others.
-		struct sockaddr_storage udpRemoteAddrStorage
-		{
-		};
+		struct sockaddr_storage udpRemoteAddrStorage{};
 		Protocol protocol;
 	};
 } // namespace RTC

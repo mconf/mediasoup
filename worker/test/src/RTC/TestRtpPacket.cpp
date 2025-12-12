@@ -8,8 +8,9 @@
 
 using namespace RTC;
 
-static uint8_t buffer[65536];
+static uint8_t Buffer[65536];
 
+// NOLINTNEXTLINE (clang-tidy readability-function-size)
 SCENARIO("parse RTP packets", "[parser][rtp]")
 {
 	SECTION("parse packet1.raw")
@@ -19,12 +20,12 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 		uint8_t* extenValue;
 		std::string rid;
 
-		if (!helpers::readBinaryFile("data/packet1.raw", buffer, &len))
+		if (!helpers::ReadBinaryFile("data/packet1.raw", Buffer, &len))
 		{
 			FAIL("cannot open file");
 		}
 
-		std::unique_ptr<RtpPacket> packet{ RtpPacket::Parse(buffer, len) };
+		std::unique_ptr<RtpPacket> packet{ RtpPacket::Parse(Buffer, len) };
 
 		if (!packet)
 		{
@@ -56,12 +57,12 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 	{
 		size_t len;
 
-		if (!helpers::readBinaryFile("data/packet2.raw", buffer, &len))
+		if (!helpers::ReadBinaryFile("data/packet2.raw", Buffer, &len))
 		{
 			FAIL("cannot open file");
 		}
 
-		std::unique_ptr<RtpPacket> packet{ RtpPacket::Parse(buffer, len) };
+		std::unique_ptr<RtpPacket> packet{ RtpPacket::Parse(Buffer, len) };
 
 		if (!packet)
 		{
@@ -85,16 +86,16 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 		size_t len;
 		uint8_t extenLen;
 		uint8_t* extenValue;
-		bool voice;
-		uint8_t volume;
-		uint32_t absSendTime;
+		bool voice{ false };
+		uint8_t volume{ 0 };
+		uint32_t absSendTime{ 0 };
 
-		if (!helpers::readBinaryFile("data/packet3.raw", buffer, &len))
+		if (!helpers::ReadBinaryFile("data/packet3.raw", Buffer, &len))
 		{
 			FAIL("cannot open file");
 		}
 
-		std::unique_ptr<RtpPacket> packet{ RtpPacket::Parse(buffer, len) };
+		std::unique_ptr<RtpPacket> packet{ RtpPacket::Parse(Buffer, len) };
 
 		if (!packet)
 		{
@@ -137,7 +138,7 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 
 		std::unique_ptr<RtpPacket> clonedPacket{ packet->Clone() };
 
-		std::memset(buffer, '0', sizeof(buffer));
+		std::memset(Buffer, '0', sizeof(Buffer));
 
 		REQUIRE(clonedPacket->HasMarker() == false);
 		REQUIRE(clonedPacket->HasHeaderExtension() == true);
@@ -507,6 +508,14 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 			0x00, 0x00, 0x00, 0x00,
 			0x00, 0x00, 0x00, 0x00,
 			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
 			0x00, 0x00, 0x00, 0x00
 		};
 		// clang-format on
@@ -588,12 +597,20 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 		  value2 // value
 		);
 
+		uint8_t value3[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77 };
+
+		extensions.emplace_back(
+		  5,     // id
+		  8,     // len
+		  value3 // value
+		);
+
 		packet->SetExtensions(1, extensions);
 
-		REQUIRE(packet->GetSize() == 52); // 49 + 3 bytes for padding in header extension.
+		REQUIRE(packet->GetSize() == 60); // Taking into account padding in header extension.
 		REQUIRE(packet->HasHeaderExtension() == true);
 		REQUIRE(packet->GetHeaderExtensionId() == 0xBEDE);
-		REQUIRE(packet->GetHeaderExtensionLength() == 20); // 17 + 3 bytes for padding.
+		REQUIRE(packet->GetHeaderExtensionLength() == 28); // 25 + 3 bytes for padding.
 		REQUIRE(packet->HasOneByteExtensions() == true);
 		REQUIRE(packet->HasTwoBytesExtensions() == false);
 		REQUIRE(packet->GetPayloadLength() == 12);
@@ -613,15 +630,18 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 		REQUIRE(packet->GetExtension(2, extenLen));
 		REQUIRE(packet->HasExtension(2) == true);
 		REQUIRE(extenLen == 11);
+		REQUIRE(packet->GetExtension(5, extenLen));
+		REQUIRE(packet->HasExtension(5) == true);
+		REQUIRE(extenLen == 8);
 
 		extensions.clear();
 
-		uint8_t value3[] = { 0x01, 0x02, 0x03, 0x04 };
+		uint8_t value4[] = { 0x01, 0x02, 0x03, 0x04 };
 
 		extensions.emplace_back(
 		  14,    // id
 		  4,     // len
-		  value3 // value
+		  value4 // value
 		);
 
 		packet->SetExtensions(1, extensions);
@@ -671,6 +691,12 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 			0x99, 0xaa, 0xbb, 0xcc,
 			0x00, 0x00, 0x00, 0x04, // 4 padding bytes
 			// Extra buffer
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
 			0x00, 0x00, 0x00, 0x00,
 			0x00, 0x00, 0x00, 0x00,
 			0x00, 0x00, 0x00, 0x00,
@@ -745,12 +771,21 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 		  value2 // value
 		);
 
+		uint8_t value3[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+			                   0x01, 0x12, 0x23, 0x34, 0x45, 0x56, 0x67, 0x78 };
+
+		extensions.emplace_back(
+		  5,     // id
+		  16,    // len
+		  value3 // value
+		);
+
 		packet->SetExtensions(2, extensions);
 
-		REQUIRE(packet->GetSize() == 52); // 51 + 1 byte for padding in header extension.
+		REQUIRE(packet->GetSize() == 72); // Taking into account padding in header extension.
 		REQUIRE(packet->HasHeaderExtension() == true);
 		REQUIRE(packet->GetHeaderExtensionId() == 0b0001000000000000);
-		REQUIRE(packet->GetHeaderExtensionLength() == 20); // 19 + 1 byte for padding.
+		REQUIRE(packet->GetHeaderExtensionLength() == 40); // 39 + 1 byte for padding.
 		REQUIRE(packet->HasOneByteExtensions() == false);
 		REQUIRE(packet->HasTwoBytesExtensions() == true);
 		REQUIRE(packet->GetPayloadLength() == 12);
@@ -778,15 +813,18 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 		REQUIRE(packet->GetExtension(22, extenLen));
 		REQUIRE(packet->HasExtension(22) == true);
 		REQUIRE(extenLen == 11);
+		REQUIRE(packet->GetExtension(5, extenLen));
+		REQUIRE(packet->HasExtension(5) == true);
+		REQUIRE(extenLen == 16);
 
 		extensions.clear();
 
-		uint8_t value3[] = { 0x01, 0x02, 0x03, 0x04 };
+		uint8_t value4[] = { 0x01, 0x02, 0x03, 0x04 };
 
 		extensions.emplace_back(
 		  24,    // id
 		  4,     // len
-		  value3 // value
+		  value4 // value
 		);
 
 		packet->SetExtensions(2, extensions);
@@ -809,55 +847,5 @@ SCENARIO("parse RTP packets", "[parser][rtp]")
 		REQUIRE(packet->GetExtension(24, extenLen));
 		REQUIRE(packet->HasExtension(24) == true);
 		REQUIRE(extenLen == 4);
-	}
-
-	SECTION("read frame-marking extension")
-	{
-		// clang-format off
-		uint8_t buffer[] =
-		{
-			0x90, 0x01, 0x00, 0x08,
-			0x00, 0x00, 0x00, 0x04,
-			0x00, 0x00, 0x00, 0x05,
-			0xbe, 0xde, 0x00, 0x01, // Header Extension
-			0x32, 0xab, 0x01, 0x05,
-			0x01, 0x02, 0x03, 0x04
-		};
-		// clang-format on
-
-		std::unique_ptr<RtpPacket> packet{ RtpPacket::Parse(buffer, sizeof(buffer)) };
-
-		if (!packet)
-		{
-			FAIL("not a RTP packet");
-		}
-
-		REQUIRE(packet->HasMarker() == false);
-		REQUIRE(packet->HasHeaderExtension() == true);
-		REQUIRE(packet->GetPayloadType() == 1);
-		REQUIRE(packet->GetSequenceNumber() == 8);
-		REQUIRE(packet->GetTimestamp() == 4);
-		REQUIRE(packet->GetSsrc() == 5);
-		REQUIRE(packet->GetHeaderExtensionId() == 0xBEDE);
-		REQUIRE(packet->GetHeaderExtensionLength() == 4);
-		REQUIRE(packet->HasOneByteExtensions());
-		REQUIRE(packet->HasTwoBytesExtensions() == false);
-		REQUIRE(packet->GetPayloadLength() == 4);
-
-		packet->SetFrameMarkingExtensionId(3);
-
-		RtpPacket::FrameMarking* frameMarking;
-		uint8_t frameMarkingLen;
-
-		REQUIRE(packet->ReadFrameMarking(&frameMarking, frameMarkingLen) == true);
-		REQUIRE(frameMarkingLen == 3);
-		REQUIRE(frameMarking->start == 1);
-		REQUIRE(frameMarking->end == 0);
-		REQUIRE(frameMarking->independent == 1);
-		REQUIRE(frameMarking->discardable == 0);
-		REQUIRE(frameMarking->base == 1);
-		REQUIRE(frameMarking->tid == 3);
-		REQUIRE(frameMarking->lid == 1);
-		REQUIRE(frameMarking->tl0picidx == 5);
 	}
 }

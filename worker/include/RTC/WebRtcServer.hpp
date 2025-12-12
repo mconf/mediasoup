@@ -29,14 +29,19 @@ namespace RTC
 		{
 			// Expose a constructor to use vector.emplace_back().
 			UdpSocketOrTcpServer(
-			  RTC::UdpSocket* udpSocket, RTC::TcpServer* tcpServer, std::string& announcedAddress)
-			  : udpSocket(udpSocket), tcpServer(tcpServer), announcedAddress(announcedAddress)
+			  RTC::UdpSocket* udpSocket,
+			  RTC::TcpServer* tcpServer,
+			  std::string& announcedAddress,
+			  bool exposeInternalIp)
+			  : udpSocket(udpSocket), tcpServer(tcpServer), announcedAddress(announcedAddress),
+			    exposeInternalIp(exposeInternalIp)
 			{
 			}
 
 			RTC::UdpSocket* udpSocket;
 			RTC::TcpServer* tcpServer;
 			std::string announcedAddress;
+			bool exposeInternalIp;
 		};
 
 	private:
@@ -90,12 +95,14 @@ namespace RTC
 	public:
 		void OnTcpConnectionPacketReceived(
 		  RTC::TcpConnection* connection, const uint8_t* data, size_t len) override;
-
-	public:
-		// Passed by argument.
-		const std::string id;
+		const std::string& GetId() const
+		{
+			return this->id;
+		}
 
 	private:
+		// Passed by argument.
+		std::string id;
 		// Passed by argument.
 		RTC::Shared* shared{ nullptr };
 		// Vector of UdpSockets and TcpServers in the user given order.

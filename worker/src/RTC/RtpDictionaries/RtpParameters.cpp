@@ -90,6 +90,8 @@ namespace RTC
 			{
 				return FBS::RtpParameters::Type::PIPE;
 			}
+
+				NO_DEFAULT_GCC();
 		}
 	}
 
@@ -103,11 +105,6 @@ namespace RTC
 		if (data->mid())
 		{
 			this->mid = data->mid()->str();
-
-			if (this->mid.empty())
-			{
-				MS_THROW_TYPE_ERROR("empty mid");
-			}
 		}
 
 		this->codecs.reserve(data->codecs()->size());
@@ -146,6 +143,12 @@ namespace RTC
 
 		// This may throw.
 		this->rtcp = RTC::RtcpParameters(data->rtcp());
+
+		// msid is optional.
+		if (data->msid())
+		{
+			this->msid = data->msid()->str();
+		}
 
 		// Validate RTP parameters.
 		ValidateCodecs();
@@ -190,15 +193,15 @@ namespace RTC
 		rtcp = this->rtcp.FillBuffer(builder);
 
 		return FBS::RtpParameters::CreateRtpParametersDirect(
-		  builder, mid.c_str(), &codecs, &headerExtensions, &encodings, rtcp);
+		  builder, this->mid.c_str(), &codecs, &headerExtensions, &encodings, rtcp, this->msid.c_str());
 	}
 
 	const RTC::RtpCodecParameters* RtpParameters::GetCodecForEncoding(RtpEncodingParameters& encoding) const
 	{
 		MS_TRACE();
 
-		uint8_t payloadType = encoding.codecPayloadType;
-		auto it             = this->codecs.begin();
+		const uint8_t payloadType = encoding.codecPayloadType;
+		auto it                   = this->codecs.begin();
 
 		for (; it != this->codecs.end(); ++it)
 		{
@@ -225,7 +228,7 @@ namespace RTC
 
 		static const std::string AptString{ "apt" };
 
-		uint8_t payloadType = encoding.codecPayloadType;
+		const uint8_t payloadType = encoding.codecPayloadType;
 
 		for (const auto& codec : this->codecs)
 		{
@@ -261,12 +264,12 @@ namespace RTC
 				case RTC::RtpCodecMimeType::Subtype::RTX:
 				{
 					// NOTE: RtpCodecParameters already asserted that there is apt parameter.
-					int32_t apt = codec.parameters.GetInteger(AptString);
-					auto it     = this->codecs.begin();
+					const int32_t apt = codec.parameters.GetInteger(AptString);
+					auto it           = this->codecs.begin();
 
 					for (; it != this->codecs.end(); ++it)
 					{
-						auto codec = *it;
+						const auto& codec = *it;
 
 						if (static_cast<int32_t>(codec.payloadType) == apt)
 						{
@@ -352,7 +355,7 @@ namespace RTC
 
 				for (; it != this->codecs.end(); ++it)
 				{
-					auto codec = *it;
+					const auto& codec = *it;
 
 					if (codec.payloadType == encoding.codecPayloadType)
 					{

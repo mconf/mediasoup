@@ -46,7 +46,7 @@ public:
 	{
 		return this->closed;
 	}
-	void Dump() const;
+	void Dump(int indentation = 0) const;
 	void Send(
 	  const uint8_t* data, size_t len, const struct sockaddr* addr, UdpSocketHandle::onSendCallback* cb);
 	const struct sockaddr* GetLocalAddress() const
@@ -94,9 +94,7 @@ protected:
 	  const uint8_t* data, size_t len, const struct sockaddr* addr) = 0;
 
 protected:
-	struct sockaddr_storage localAddr
-	{
-	};
+	struct sockaddr_storage localAddr{};
 	std::string localIp;
 	uint16_t localPort{ 0u };
 

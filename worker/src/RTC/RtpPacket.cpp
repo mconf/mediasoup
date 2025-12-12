@@ -1,15 +1,33 @@
 #define MS_CLASS "RTC::RtpPacket"
 // #define MS_LOG_DEV_LEVEL 3
+// #define DUMP_PAYLOAD_DESCRIPTOR 1
 
 #include "RTC/RtpPacket.hpp"
+#ifdef MS_RTC_LOGGER_RTP
 #include "DepLibUV.hpp"
+#endif
 #include "Logger.hpp"
+#include "RTC/Consts.hpp"
 #include <cstring>  // std::memcpy(), std::memmove(), std::memset()
 #include <iterator> // std::ostream_iterator
 #include <sstream>  // std::ostringstream
 
 namespace RTC
 {
+	/* Class variables. */
+
+	thread_local uint32_t RtpPacket::nextMediasoupPacketId{ Utils::Crypto::GetRandomUInt(
+		0u, std::numeric_limits<uint32_t>::max() / 2) };
+
+	/* Class methods. */
+
+	uint32_t RtpPacket::GetNextMediasoupPacketId()
+	{
+		MS_TRACE();
+
+		return RtpPacket::nextMediasoupPacketId++;
+	}
+
 	/* Class methods. */
 
 	RtpPacket* RtpPacket::Parse(const uint8_t* data, size_t len)
@@ -78,8 +96,8 @@ namespace RTC
 		}
 
 		// Get payload.
-		uint8_t* payload     = ptr;
-		size_t payloadLength = len - (ptr - data);
+		const uint8_t* payload = ptr;
+		size_t payloadLength   = len - (ptr - data);
 		uint8_t payloadPadding{ 0 };
 
 		MS_ASSERT(len >= static_cast<size_t>(ptr - data), "payload has negative size");
@@ -163,27 +181,40 @@ namespace RTC
 		delete[] this->buffer;
 	}
 
-	void RtpPacket::Dump() const
+	void RtpPacket::Dump(int indentation) const
 	{
 		MS_TRACE();
 
-		MS_DUMP("<RtpPacket>");
-		MS_DUMP("  padding: %s", this->header->padding ? "true" : "false");
+		MS_DUMP_CLEAN(indentation, "<RtpPacket>");
+
+		MS_DUMP_CLEAN(indentation, "  packet size: %zu bytes", GetSize());
+		MS_DUMP_CLEAN(indentation, "  sequence number: %" PRIu16, GetSequenceNumber());
+		MS_DUMP_CLEAN(indentation, "  timestamp: %" PRIu32, GetTimestamp());
+		MS_DUMP_CLEAN(indentation, "  marker: %s", HasMarker() ? "true" : "false");
+		MS_DUMP_CLEAN(indentation, "  payload type: %" PRIu8, GetPayloadType());
+		MS_DUMP_CLEAN(indentation, "  ssrc: %" PRIu32, GetSsrc());
+		MS_DUMP_CLEAN(indentation, "  csrc count: %" PRIu8, this->header->csrcCount);
+		MS_DUMP_CLEAN(indentation, "  padding: %s", this->header->padding ? "true" : "false");
+
 		if (HasHeaderExtension())
 		{
-			MS_DUMP(
+			MS_DUMP_CLEAN(
+			  indentation,
 			  "  header extension: id:%" PRIu16 ", length:%zu",
 			  GetHeaderExtensionId(),
 			  GetHeaderExtensionLength());
 		}
+
 		if (HasOneByteExtensions())
 		{
-			MS_DUMP("  RFC5285 ext style: One-Byte Header");
+			MS_DUMP_CLEAN(indentation, "  RFC5285 ext style: One-Byte Header");
 		}
+
 		if (HasTwoBytesExtensions())
 		{
-			MS_DUMP("  RFC5285 ext style: Two-Bytes Header");
+			MS_DUMP_CLEAN(indentation, "  RFC5285 ext style: Two-Bytes Header");
 		}
+
 		if (HasOneByteExtensions() || HasTwoBytesExtensions())
 		{
 			std::vector<std::string> extIds;
@@ -215,84 +246,103 @@ namespace RTC
 				  extIds.begin(), extIds.end() - 1, std::ostream_iterator<std::string>(extIdsStream, ","));
 				extIdsStream << extIds.back();
 
-				MS_DUMP("  RFC5285 ext ids: %s", extIdsStream.str().c_str());
+				MS_DUMP_CLEAN(indentation, "  RFC5285 ext ids: %s", extIdsStream.str().c_str());
 			}
 		}
+
 		if (this->midExtensionId != 0u)
 		{
 			std::string mid;
 
 			if (ReadMid(mid))
 			{
-				MS_DUMP("  mid: extId:%" PRIu8 ", value:'%s'", this->midExtensionId, mid.c_str());
+				MS_DUMP_CLEAN(
+				  indentation, "  mid: extId:%" PRIu8 ", value:'%s'", this->midExtensionId, mid.c_str());
 			}
 		}
+
 		if (this->ridExtensionId != 0u)
 		{
 			std::string rid;
 
 			if (ReadRid(rid))
 			{
-				MS_DUMP("  rid: extId:%" PRIu8 ", value:'%s'", this->ridExtensionId, rid.c_str());
+				MS_DUMP_CLEAN(
+				  indentation, "  rid: extId:%" PRIu8 ", value:'%s'", this->ridExtensionId, rid.c_str());
 			}
 		}
+
 		if (this->rridExtensionId != 0u)
 		{
-			std::string rid;
+			std::string rrid;
 
-			if (ReadRid(rid))
+			if (ReadRid(rrid))
 			{
-				MS_DUMP("  rrid: extId:%" PRIu8 ", value:'%s'", this->rridExtensionId, rid.c_str());
+				MS_DUMP_CLEAN(
+				  indentation, "  rrid: extId:%" PRIu8 ", value:'%s'", this->rridExtensionId, rrid.c_str());
 			}
 		}
+
 		if (this->absSendTimeExtensionId != 0u)
 		{
-			MS_DUMP("  absSendTime: extId:%" PRIu8, this->absSendTimeExtensionId);
+			MS_DUMP_CLEAN(indentation, "  absSendTime: extId:%" PRIu8, this->absSendTimeExtensionId);
 		}
+
 		if (this->transportWideCc01ExtensionId != 0u)
 		{
-			uint16_t wideSeqNumber;
+			uint16_t wideSeqNumber{ 0 };
 
 			if (ReadTransportWideCc01(wideSeqNumber))
 			{
-				MS_DUMP(
+				MS_DUMP_CLEAN(
+				  indentation,
 				  "  transportWideCc01: extId:%" PRIu8 ", value:%" PRIu16,
 				  this->transportWideCc01ExtensionId,
 				  wideSeqNumber);
 			}
 		}
-		// Remove once it becomes RFC.
-		if (this->frameMarking07ExtensionId != 0u)
-		{
-			MS_DUMP("  frameMarking07: extId:%" PRIu8, this->frameMarking07ExtensionId);
-		}
-		if (this->frameMarkingExtensionId != 0u)
-		{
-			MS_DUMP("  frameMarking: extId:%" PRIu8, this->frameMarkingExtensionId);
-		}
+
 		if (this->ssrcAudioLevelExtensionId != 0u)
 		{
-			uint8_t volume;
-			bool voice;
+			uint8_t volume{ 0 };
+			bool voice{ false };
 
 			if (ReadSsrcAudioLevel(volume, voice))
 			{
-				MS_DUMP(
+				MS_DUMP_CLEAN(
+				  indentation,
 				  "  ssrcAudioLevel: extId:%" PRIu8 ", volume:%" PRIu8 ", voice:%s",
 				  this->ssrcAudioLevelExtensionId,
 				  volume,
 				  voice ? "true" : "false");
 			}
 		}
+
+		if (this->dependencyDescriptorExtensionId != 0u)
+		{
+			uint8_t extenLen;
+			const uint8_t* extenValue = GetExtension(this->dependencyDescriptorExtensionId, extenLen);
+
+			if (extenValue)
+			{
+				MS_DUMP_CLEAN(
+				  indentation,
+				  "  dependencyDescriptor: extId:%" PRIu8 ", length:%" PRIu8,
+				  this->dependencyDescriptorExtensionId,
+				  extenLen);
+			}
+		}
+
 		if (this->videoOrientationExtensionId != 0u)
 		{
-			bool camera;
-			bool flip;
-			uint16_t rotation;
+			bool camera{ false };
+			bool flip{ false };
+			uint16_t rotation{ 0 };
 
 			if (ReadVideoOrientation(camera, flip, rotation))
 			{
-				MS_DUMP(
+				MS_DUMP_CLEAN(
+				  indentation,
 				  "  videoOrientation: extId:%" PRIu8 ", camera:%s, flip:%s, rotation:%" PRIu16,
 				  this->videoOrientationExtensionId,
 				  camera ? "true" : "false",
@@ -300,35 +350,69 @@ namespace RTC
 				  rotation);
 			}
 		}
+
+		if (this->absCaptureTimeExtensionId != 0u)
+		{
+			uint64_t absCaptureTimestamp{ 0u };
+			int64_t estimatedCaptureClockOffset{ 0 };
+
+			if (ReadAbsCaptureTime(absCaptureTimestamp, estimatedCaptureClockOffset))
+			{
+				MS_DUMP_CLEAN(
+				  indentation,
+				  "  absCaptureTime: extId:%" PRIu8 ", absCaptureTimestamp:%" PRIu64
+				  ", estimatedCaptureClockOffset:%" PRId64,
+				  this->absCaptureTimeExtensionId,
+				  absCaptureTimestamp,
+				  estimatedCaptureClockOffset);
+			}
+		}
+
 		if (this->playoutDelayExtensionId != 0u)
 		{
-			uint16_t minDelay;
-			uint16_t maxDelay;
+			uint16_t minDelay{ 0 };
+			uint16_t maxDelay{ 0 };
 
 			if (ReadPlayoutDelay(minDelay, maxDelay))
 			{
-				MS_DUMP(
+				MS_DUMP_CLEAN(
+				  indentation,
 				  "  playoutDelay: extId:%" PRIu8 ", minDelay:%" PRIu16 ", maxDelay:%" PRIu16,
-				  this->videoOrientationExtensionId,
+				  this->playoutDelayExtensionId,
 				  minDelay,
 				  maxDelay);
 			}
 		}
-		MS_DUMP("  csrc count: %" PRIu8, this->header->csrcCount);
-		MS_DUMP("  marker: %s", HasMarker() ? "true" : "false");
-		MS_DUMP("  payload type: %" PRIu8, GetPayloadType());
-		MS_DUMP("  sequence number: %" PRIu16, GetSequenceNumber());
-		MS_DUMP("  timestamp: %" PRIu32, GetTimestamp());
-		MS_DUMP("  ssrc: %" PRIu32, GetSsrc());
-		MS_DUMP("  payload size: %zu bytes", GetPayloadLength());
+
+		if (this->mediasoupPacketIdExtensionId != 0u)
+		{
+			uint32_t mediasoupPacketId{ 0 };
+
+			if (ReadMediasoupPacketId(mediasoupPacketId))
+			{
+				MS_DUMP_CLEAN(
+				  indentation,
+				  "  mediasoupPacketId: extId:%" PRIu8 ", mediasoupPacketId:%" PRIu32,
+				  this->mediasoupPacketIdExtensionId,
+				  mediasoupPacketId);
+			}
+		}
+
+		MS_DUMP_CLEAN(indentation, "  payload size: %zu bytes", GetPayloadLength());
 		if (this->header->padding != 0u)
 		{
-			MS_DUMP("  padding size: %" PRIu8 " bytes", this->payloadPadding);
+			MS_DUMP_CLEAN(indentation, "  padding size: %" PRIu8 " bytes", this->payloadPadding);
 		}
-		MS_DUMP("  packet size: %zu bytes", GetSize());
-		MS_DUMP("  spatial layer: %" PRIu8, GetSpatialLayer());
-		MS_DUMP("  temporal layer: %" PRIu8, GetTemporalLayer());
-		MS_DUMP("</RtpPacket>");
+
+		MS_DUMP_CLEAN(indentation, "  spatial layer: %" PRIu8, GetSpatialLayer());
+		MS_DUMP_CLEAN(indentation, "  temporal layer: %" PRIu8, GetTemporalLayer());
+#ifdef DUMP_PAYLOAD_DESCRIPTOR
+		if (this->payloadDescriptorHandler)
+		{
+			this->payloadDescriptorHandler->Dump(indentation + 1);
+		}
+#endif
+		MS_DUMP_CLEAN(indentation, "</RtpPacket>");
 	}
 
 	flatbuffers::Offset<FBS::RtpPacket::Dump> RtpPacket::FillBuffer(
@@ -359,7 +443,7 @@ namespace RTC
 		}
 
 		// Add wideSequenceNumber.
-		uint16_t wideSequenceNumber;
+		uint16_t wideSequenceNumber{ 0 };
 		bool wideSequenceNumberSet = false;
 
 		if (this->transportWideCc01ExtensionId != 0u)
@@ -392,16 +476,17 @@ namespace RTC
 		MS_ASSERT(type == 1u || type == 2u, "type must be 1 or 2");
 
 		// Reset extension ids.
-		this->midExtensionId               = 0u;
-		this->ridExtensionId               = 0u;
-		this->rridExtensionId              = 0u;
-		this->absSendTimeExtensionId       = 0u;
-		this->transportWideCc01ExtensionId = 0u;
-		this->frameMarking07ExtensionId    = 0u;
-		this->frameMarkingExtensionId      = 0u;
-		this->ssrcAudioLevelExtensionId    = 0u;
-		this->videoOrientationExtensionId  = 0u;
-		this->playoutDelayExtensionId      = 0u;
+		this->midExtensionId                  = 0u;
+		this->ridExtensionId                  = 0u;
+		this->rridExtensionId                 = 0u;
+		this->absSendTimeExtensionId          = 0u;
+		this->transportWideCc01ExtensionId    = 0u;
+		this->ssrcAudioLevelExtensionId       = 0u;
+		this->dependencyDescriptorExtensionId = 0u;
+		this->videoOrientationExtensionId     = 0u;
+		this->absCaptureTimeExtensionId       = 0u;
+		this->playoutDelayExtensionId         = 0u;
+		this->mediasoupPacketIdExtensionId    = 0u;
 
 		// Clear the One-Byte and Two-Bytes extension elements maps.
 		std::fill(std::begin(this->oneByteExtensions), std::end(this->oneByteExtensions), nullptr);
@@ -424,11 +509,11 @@ namespace RTC
 		{
 			if (type == 1u)
 			{
-				this->headerExtension->id = uint16_t{ htons(0xBEDE) };
+				this->headerExtension->id = htons(0xBEDE);
 			}
 			else if (type == 2u)
 			{
-				this->headerExtension->id = uint16_t{ htons(0b0001000000000000) };
+				this->headerExtension->id = htons(0b0001000000000000);
 			}
 		}
 
@@ -457,9 +542,8 @@ namespace RTC
 			}
 		}
 
-		auto paddedExtensionsTotalSize =
-		  static_cast<size_t>(Utils::Byte::PadTo4Bytes(static_cast<uint16_t>(extensionsTotalSize)));
-		const size_t padding = paddedExtensionsTotalSize - extensionsTotalSize;
+		auto paddedExtensionsTotalSize = Utils::Byte::PadTo4Bytes(extensionsTotalSize);
+		const size_t padding           = paddedExtensionsTotalSize - extensionsTotalSize;
 
 		extensionsTotalSize = paddedExtensionsTotalSize;
 
@@ -506,11 +590,11 @@ namespace RTC
 			// Set the header extension id.
 			if (type == 1u)
 			{
-				this->headerExtension->id = uint16_t{ htons(0xBEDE) };
+				this->headerExtension->id = htons(0xBEDE);
 			}
 			else if (type == 2u)
 			{
-				this->headerExtension->id = uint16_t{ htons(0b0001000000000000) };
+				this->headerExtension->id = htons(0b0001000000000000);
 			}
 
 			// Set the header extension length.
@@ -580,13 +664,13 @@ namespace RTC
 
 		const size_t midLen = mid.length();
 
-		// Here we assume that there is MidMaxLength available bytes, even if now
-		// they are padding bytes.
-		if (midLen > RTC::MidMaxLength)
+		// Here we assume that there is MidRtpExtensionMaxLength available bytes,
+		// even if now they are padding bytes.
+		if (midLen > RTC::Consts::MidRtpExtensionMaxLength)
 		{
 			MS_ERROR(
 			  "no enough space for MID value [MidMaxLength:%" PRIu8 ", mid:'%s']",
-			  RTC::MidMaxLength,
+			  RTC::Consts::MidRtpExtensionMaxLength,
 			  mid.c_str());
 
 			return;
@@ -595,6 +679,25 @@ namespace RTC
 		std::memcpy(extenValue, mid.c_str(), midLen);
 
 		SetExtensionLength(this->midExtensionId, midLen);
+	}
+
+	void RtpPacket::UpdateDependencyDescriptor(const uint8_t* data, size_t len)
+	{
+		MS_TRACE();
+
+		uint8_t extenLen;
+		uint8_t* extenValue = GetExtension(this->dependencyDescriptorExtensionId, extenLen);
+
+		if (!extenValue)
+		{
+			MS_WARN_TAG(rtp, "dependency description not found");
+
+			return;
+		}
+
+		std::memcpy(extenValue, data, len);
+
+		SetExtensionLength(this->dependencyDescriptorExtensionId, len);
 	}
 
 	/**
@@ -692,8 +795,8 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		auto* buffer = new uint8_t[MtuSize + 100];
-		auto* ptr    = const_cast<uint8_t*>(buffer);
+		auto* buffer = new uint8_t[RTC::Consts::MtuSize + 100];
+		auto* ptr    = buffer;
 
 		size_t numBytes{ 0 };
 
@@ -754,18 +857,26 @@ namespace RTC
 		  newHeader, newHeaderExtension, newPayload, this->payloadLength, this->payloadPadding, this->size);
 
 		// Keep already set extension ids.
-		packet->midExtensionId               = this->midExtensionId;
-		packet->ridExtensionId               = this->ridExtensionId;
-		packet->rridExtensionId              = this->rridExtensionId;
-		packet->absSendTimeExtensionId       = this->absSendTimeExtensionId;
-		packet->transportWideCc01ExtensionId = this->transportWideCc01ExtensionId;
-		packet->frameMarking07ExtensionId    = this->frameMarking07ExtensionId; // Remove once RFC.
-		packet->frameMarkingExtensionId      = this->frameMarkingExtensionId;
-		packet->ssrcAudioLevelExtensionId    = this->ssrcAudioLevelExtensionId;
-		packet->videoOrientationExtensionId  = this->videoOrientationExtensionId;
-		packet->playoutDelayExtensionId      = this->playoutDelayExtensionId;
+		packet->midExtensionId                  = this->midExtensionId;
+		packet->ridExtensionId                  = this->ridExtensionId;
+		packet->rridExtensionId                 = this->rridExtensionId;
+		packet->absSendTimeExtensionId          = this->absSendTimeExtensionId;
+		packet->transportWideCc01ExtensionId    = this->transportWideCc01ExtensionId;
+		packet->ssrcAudioLevelExtensionId       = this->ssrcAudioLevelExtensionId;
+		packet->dependencyDescriptorExtensionId = this->dependencyDescriptorExtensionId;
+		packet->videoOrientationExtensionId     = this->videoOrientationExtensionId;
+		packet->absCaptureTimeExtensionId       = this->absCaptureTimeExtensionId;
+		packet->playoutDelayExtensionId         = this->playoutDelayExtensionId;
+		packet->mediasoupPacketIdExtensionId    = this->mediasoupPacketIdExtensionId;
+
 		// Assign the payload descriptor handler.
 		packet->payloadDescriptorHandler = this->payloadDescriptorHandler;
+
+		if (this->payloadDescriptorHandler)
+		{
+			packet->payloadDescriptorHandler->RtpPacketCloned(packet);
+		}
+
 		// Store allocated buffer.
 		packet->buffer = buffer;
 
@@ -864,7 +975,31 @@ namespace RTC
 			return true;
 		}
 
-		return this->payloadDescriptorHandler->Process(context, this->payload, marker);
+		return this->payloadDescriptorHandler->Process(context, this, marker);
+	}
+
+	std::unique_ptr<Codecs::PayloadDescriptor::Encoder> RtpPacket::GetPayloadEncoder()
+	{
+		MS_TRACE();
+
+		if (!this->payloadDescriptorHandler)
+		{
+			return nullptr;
+		}
+
+		return this->payloadDescriptorHandler->GetEncoder();
+	}
+
+	void RtpPacket::EncodePayload(Codecs::PayloadDescriptor::Encoder* encoder)
+	{
+		MS_TRACE();
+
+		if (!this->payloadDescriptorHandler)
+		{
+			return;
+		}
+
+		this->payloadDescriptorHandler->Encode(this, encoder);
 	}
 
 	void RtpPacket::RestorePayload()
@@ -876,7 +1011,7 @@ namespace RTC
 			return;
 		}
 
-		this->payloadDescriptorHandler->Restore(this->payload);
+		this->payloadDescriptorHandler->Restore(this);
 	}
 
 	/**
@@ -1036,5 +1171,12 @@ namespace RTC
 				}
 			}
 		}
+	}
+
+	void RtpPacket::OnDependencyDescriptorUpdated(const uint8_t* data, size_t len)
+	{
+		MS_TRACE();
+
+		UpdateDependencyDescriptor(data, len);
 	}
 } // namespace RTC

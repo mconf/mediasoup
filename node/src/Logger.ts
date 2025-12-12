@@ -1,9 +1,9 @@
 import debug from 'debug';
-import { EnhancedEventEmitter } from './enhancedEvents';
+import type { EnhancedEventEmitter } from './enhancedEvents';
 
 const APP_NAME = 'mediasoup';
 
-export type LoggerEmitterEvents = {
+type LoggerEmitterEvents = {
 	debuglog: [string, string];
 	warnlog: [string, string];
 	errorlog: [string, string, Error?];

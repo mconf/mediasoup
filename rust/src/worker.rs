@@ -5,7 +5,6 @@ mod channel;
 mod common;
 mod utils;
 
-use crate::data_structures::AppData;
 use crate::messages::{
     WorkerCloseRequest, WorkerCreateRouterRequest, WorkerCreateWebRtcServerRequest,
     WorkerDumpRequest, WorkerUpdateSettingsRequest,
@@ -24,6 +23,7 @@ use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use futures_lite::FutureExt;
 use log::{debug, error, warn};
 use mediasoup_sys::fbs;
+use mediasoup_types::data_structures::AppData;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
@@ -501,12 +501,6 @@ impl Inner {
         &self,
         buffer_worker_messages_guard: BufferMessagesGuard,
     ) -> io::Result<()> {
-        #[derive(Deserialize)]
-        #[serde(tag = "event", rename_all = "lowercase")]
-        enum Notification {
-            Running,
-        }
-
         let (sender, receiver) = async_oneshot::oneshot();
         let id = self.id;
         let sender = Mutex::new(Some(sender));

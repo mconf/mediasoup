@@ -176,13 +176,13 @@ flatbuffers::Offset<FBS::Worker::ResourceUsageResponse> Worker::FillBufferResour
 	MS_TRACE();
 
 	int err;
-	uv_rusage_t uvRusage; // NOLINT(cppcoreguidelines-pro-type-member-init)
+	uv_rusage_t uvRusage{}; // NOLINT(cppcoreguidelines-pro-type-member-init)
 
 	err = uv_getrusage(std::addressof(uvRusage));
 
 	if (err != 0)
 	{
-		MS_THROW_ERROR("uv_getrusagerequest() failed: %s", uv_strerror(err));
+		MS_THROW_ERROR("uv_getrusage() failed: %s", uv_strerror(err));
 	}
 
 	return FBS::Worker::CreateResourceUsageResponse(
@@ -290,7 +290,9 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 				return;
 			}
 
-			MS_DEBUG_DEV("Worker close request, stopping");
+			MS_DEBUG_DEV("closing Worker");
+
+			request->Accept();
 
 			Close();
 
@@ -370,7 +372,7 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			}
 
 			// Remove it from the map and delete it.
-			this->mapWebRtcServers.erase(webRtcServer->id);
+			this->mapWebRtcServers.erase(webRtcServer->GetId());
 
 			delete webRtcServer;
 
@@ -520,19 +522,6 @@ void Worker::OnSignal(SignalHandle* /*signalHandle*/, int signum)
 	switch (signum)
 	{
 		case SIGINT:
-		{
-			if (this->closed)
-			{
-				return;
-			}
-
-			MS_DEBUG_DEV("INT signal received, closing myself");
-
-			Close();
-
-			break;
-		}
-
 		case SIGTERM:
 		{
 			if (this->closed)
@@ -540,7 +529,7 @@ void Worker::OnSignal(SignalHandle* /*signalHandle*/, int signum)
 				return;
 			}
 
-			MS_DEBUG_DEV("TERM signal received, closing myself");
+			MS_DEBUG_DEV("%s signal received, closing myself", signum == SIGINT ? "INT" : "TERM");
 
 			Close();
 

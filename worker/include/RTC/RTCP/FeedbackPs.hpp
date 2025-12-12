@@ -3,6 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/RTCP/Feedback.hpp"
+#include "RTC/RTCP/FeedbackItem.hpp" // IWYU pragma: keep
 #include <vector>
 
 namespace RTC
@@ -24,10 +25,10 @@ namespace RTC
 			{
 			}
 			explicit FeedbackPsItemsPacket(uint32_t senderSsrc, uint32_t mediaSsrc = 0)
-			  : FeedbackPsPacket(Item::messageType, senderSsrc, mediaSsrc)
+			  : FeedbackPsPacket(Item::MessageType, senderSsrc, mediaSsrc)
 			{
 			}
-			~FeedbackPsItemsPacket()
+			~FeedbackPsItemsPacket() override
 			{
 				for (auto* item : this->items)
 				{
@@ -50,7 +51,7 @@ namespace RTC
 
 			/* Pure virtual methods inherited from Packet. */
 		public:
-			void Dump() const override;
+			void Dump(int indentation = 0) const override;
 			size_t Serialize(uint8_t* buffer) override;
 			size_t GetSize() const override
 			{

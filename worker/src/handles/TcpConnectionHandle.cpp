@@ -105,15 +105,15 @@ void TcpConnectionHandle::TriggerClose()
 	this->listener->OnTcpConnectionClosed(this);
 }
 
-void TcpConnectionHandle::Dump() const
+void TcpConnectionHandle::Dump(int indentation) const
 {
-	MS_DUMP("<TcpConnectionHandle>");
-	MS_DUMP("  localIp: %s", this->localIp.c_str());
-	MS_DUMP("  localPort: %" PRIu16, static_cast<uint16_t>(this->localPort));
-	MS_DUMP("  remoteIp: %s", this->peerIp.c_str());
-	MS_DUMP("  remotePort: %" PRIu16, static_cast<uint16_t>(this->peerPort));
-	MS_DUMP("  closed: %s", this->closed ? "yes" : "no");
-	MS_DUMP("</TcpConnectionHandle>");
+	MS_DUMP_CLEAN(indentation, "<TcpConnectionHandle>");
+	MS_DUMP_CLEAN(indentation, "  local IP: %s", this->localIp.c_str());
+	MS_DUMP_CLEAN(indentation, "  local port: %" PRIu16, static_cast<uint16_t>(this->localPort));
+	MS_DUMP_CLEAN(indentation, "  remote IP: %s", this->peerIp.c_str());
+	MS_DUMP_CLEAN(indentation, "  remote port: %" PRIu16, static_cast<uint16_t>(this->peerPort));
+	MS_DUMP_CLEAN(indentation, "  closed: %s", this->closed ? "yes" : "no");
+	MS_DUMP_CLEAN(indentation, "</TcpConnectionHandle>");
 }
 
 void TcpConnectionHandle::Setup(
@@ -359,7 +359,14 @@ void TcpConnectionHandle::InternalClose()
 
 	if (err != 0)
 	{
-		MS_ABORT("uv_read_stop() failed: %s", uv_strerror(err));
+		try
+		{
+			MS_ABORT("uv_read_stop() failed: %s", uv_strerror(err));
+		}
+		catch (const std::exception& e)
+		{
+			MS_ERROR("%s", e.what());
+		}
 	}
 
 	// If there is no error and the peer didn't close its connection side then close gracefully.
@@ -374,7 +381,14 @@ void TcpConnectionHandle::InternalClose()
 
 		if (err != 0)
 		{
-			MS_ABORT("uv_shutdown() failed: %s", uv_strerror(err));
+			try
+			{
+				MS_ABORT("uv_shutdown() failed: %s", uv_strerror(err));
+			}
+			catch (const std::exception& e)
+			{
+				MS_ERROR("%s", e.what());
+			}
 		}
 	}
 	// Otherwise directly close the socket.

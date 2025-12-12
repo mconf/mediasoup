@@ -13,6 +13,7 @@
 #include <cstring> // std::memcpy(), std::strcmp()
 
 // clang-format off
+// NOLINTNEXTLINE (cppcoreguidelines-macro-usage)
 #define LOG_OPENSSL_ERROR(desc) \
 	do \
 	{ \
@@ -65,7 +66,7 @@ inline static long onSslBioOut(
   int ret,
   size_t* /*processed*/)
 {
-	long resultOfcallback = (operationType == BIO_CB_RETURN) ? static_cast<long>(ret) : 1;
+	const long resultOfcallback = (operationType == BIO_CB_RETURN) ? static_cast<long>(ret) : 1;
 
 	// This callback is called twice for write operations:
 	// - First one with operationType = BIO_CB_WRITE.
@@ -219,6 +220,8 @@ namespace RTC
 			{
 				return DtlsTransport::Role::SERVER;
 			}
+
+				NO_DEFAULT_GCC();
 		}
 	}
 
@@ -240,6 +243,8 @@ namespace RTC
 			{
 				return FBS::WebRtcTransport::DtlsRole::SERVER;
 			}
+
+				NO_DEFAULT_GCC();
 		}
 	}
 
@@ -271,6 +276,8 @@ namespace RTC
 			{
 				return FBS::WebRtcTransport::DtlsState::CLOSED;
 			}
+
+				NO_DEFAULT_GCC();
 		}
 	}
 
@@ -303,6 +310,8 @@ namespace RTC
 			{
 				return DtlsTransport::FingerprintAlgorithm::SHA512;
 			}
+
+				NO_DEFAULT_GCC();
 		}
 	}
 
@@ -335,6 +344,8 @@ namespace RTC
 			{
 				return FBS::WebRtcTransport::FingerprintAlgorithm::SHA512;
 			}
+
+				NO_DEFAULT_GCC();
 		}
 	}
 
@@ -348,6 +359,7 @@ namespace RTC
 		  std::string("mediasoup") + std::to_string(Utils::Crypto::GetRandomUInt(100000, 999999));
 
 		// Create key with curve.
+		// NOLINTNEXTLINE (cppcoreguidelines-pro-type-cstyle-cast)
 		DtlsTransport::privateKey = EVP_EC_gen(SN_X9_62_prime256v1);
 
 		if (!DtlsTransport::privateKey)
@@ -570,12 +582,10 @@ namespace RTC
 		}
 
 		// Enable ECDH ciphers.
-		// DOC: http://en.wikibooks.org/wiki/OpenSSL/Diffie-Hellman_parameters
-		// NOTE: https://code.google.com/p/chromium/issues/detail?id=406458
-		// NOTE: https://bugs.ruby-lang.org/issues/12324
-
-		// For OpenSSL >= 1.0.2.
-		SSL_CTX_set_ecdh_auto(DtlsTransport::sslCtx, 1);
+		//
+		// NOTE: As per official docs:
+		// "In OpenSSL 1.1.0, ECDH handling was made automatic. Applications should
+		// not call SSL_CTX_set_ecdh_auto() or similar APIs anymore."
 
 		// Set the "use_srtp" DTLS extension.
 		for (auto it = DtlsTransport::srtpCryptoSuites.begin();
@@ -805,7 +815,7 @@ namespace RTC
 		delete this->timer;
 	}
 
-	void DtlsTransport::Dump() const
+	void DtlsTransport::Dump(int indentation) const
 	{
 		MS_TRACE();
 
@@ -865,11 +875,11 @@ namespace RTC
 			}
 		}
 
-		MS_DUMP("<DtlsTransport>");
-		MS_DUMP("  state: %s", state.c_str());
-		MS_DUMP("  role: %s", role.c_str());
-		MS_DUMP("  handshake done: %s", this->handshakeDone ? "yes" : "no");
-		MS_DUMP("</DtlsTransport>");
+		MS_DUMP_CLEAN(indentation, "<DtlsTransport>");
+		MS_DUMP_CLEAN(indentation, "  state: %s", state.c_str());
+		MS_DUMP_CLEAN(indentation, "  role: %s", role.c_str());
+		MS_DUMP_CLEAN(indentation, "  handshake done: %s", this->handshakeDone ? "yes" : "no");
+		MS_DUMP_CLEAN(indentation, "</DtlsTransport>");
 	}
 
 	void DtlsTransport::Run(Role localRole)
@@ -1122,7 +1132,7 @@ namespace RTC
 
 		const bool wasHandshakeDone = this->handshakeDone;
 
-		int err = SSL_get_error(this->ssl, returnCode);
+		const int err = SSL_get_error(this->ssl, returnCode);
 
 		switch (err)
 		{
@@ -1232,6 +1242,7 @@ namespace RTC
 		}
 	}
 
+	// NOLINTNEXTLINE (misc-no-recursion)
 	bool DtlsTransport::SetTimeout()
 	{
 		MS_TRACE();
@@ -1378,6 +1389,8 @@ namespace RTC
 				hashFunction = EVP_sha512();
 				break;
 			}
+
+				NO_DEFAULT_GCC();
 		}
 
 		// Compare the remote fingerprint with the value given via signaling.
@@ -1570,7 +1583,7 @@ namespace RTC
 
 		// Ensure that the SRTP crypto suite has been negotiated.
 		// NOTE: This is a OpenSSL type.
-		SRTP_PROTECTION_PROFILE* sslSrtpCryptoSuite = SSL_get_selected_srtp_profile(this->ssl);
+		const SRTP_PROTECTION_PROFILE* sslSrtpCryptoSuite = SSL_get_selected_srtp_profile(this->ssl);
 
 		if (!sslSrtpCryptoSuite)
 		{
@@ -1684,6 +1697,7 @@ namespace RTC
 		// callback).
 	}
 
+	// NOLINTNEXTLINE (misc-no-recursion)
 	void DtlsTransport::OnTimer(TimerHandle* /*timer*/)
 	{
 		MS_TRACE();

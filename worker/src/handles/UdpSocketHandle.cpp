@@ -106,17 +106,24 @@ UdpSocketHandle::~UdpSocketHandle()
 
 	if (!this->closed)
 	{
-		InternalClose();
+		try
+		{
+			InternalClose();
+		}
+		catch (const std::exception& e)
+		{
+			MS_ERROR("error closing UDP socket: %s", e.what());
+		}
 	}
 }
 
-void UdpSocketHandle::Dump() const
+void UdpSocketHandle::Dump(int indentation) const
 {
-	MS_DUMP("<UdpSocketHandle>");
-	MS_DUMP("  localIp: %s", this->localIp.c_str());
-	MS_DUMP("  localPort: %" PRIu16, static_cast<uint16_t>(this->localPort));
-	MS_DUMP("  closed: %s", this->closed ? "yes" : "no");
-	MS_DUMP("</UdpSocketHandle>");
+	MS_DUMP_CLEAN(indentation, "<UdpSocketHandle>");
+	MS_DUMP_CLEAN(indentation, "  local IP: %s", this->localIp.c_str());
+	MS_DUMP_CLEAN(indentation, "  local port: %" PRIu16, static_cast<uint16_t>(this->localPort));
+	MS_DUMP_CLEAN(indentation, "  closed: %s", this->closed ? "yes" : "no");
+	MS_DUMP_CLEAN(indentation, "</UdpSocketHandle>");
 }
 
 void UdpSocketHandle::Send(
@@ -367,7 +374,6 @@ bool UdpSocketHandle::SetLocalAddress()
 	return true;
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 inline void UdpSocketHandle::OnUvRecvAlloc(size_t /*suggestedSize*/, uv_buf_t* buf)
 {
 	MS_TRACE();
@@ -413,7 +419,6 @@ inline void UdpSocketHandle::OnUvRecv(
 	}
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 inline void UdpSocketHandle::OnUvSend(int status, UdpSocketHandle::onSendCallback* cb)
 {
 	MS_TRACE();

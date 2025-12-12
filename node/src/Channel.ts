@@ -1,5 +1,5 @@
 import * as os from 'node:os';
-import { Duplex } from 'node:stream';
+import type { Duplex } from 'node:stream';
 import { info, warn } from 'node:console';
 import * as flatbuffers from 'flatbuffers';
 import { Logger } from './Logger';
@@ -22,7 +22,7 @@ const logger = new Logger('Channel');
 type Sent = {
 	id: number;
 	method: string;
-	resolve: (data?: any) => void;
+	resolve: (data: Response | PromiseLike<Response>) => void;
 	reject: (error: Error) => void;
 	close: () => void;
 };
@@ -48,29 +48,26 @@ export class Channel extends EnhancedEventEmitter {
 	readonly #sents: Map<number, Sent> = new Map();
 
 	// Buffer for reading messages from the worker.
-	#recvBuffer = Buffer.alloc(0);
+	#recvBuffer: Buffer = Buffer.alloc(0);
 
 	// flatbuffers builder.
 	#bufferBuilder: flatbuffers.Builder = new flatbuffers.Builder(1024);
 
-	/**
-	 * @private
-	 */
 	constructor({
 		producerSocket,
 		consumerSocket,
 		pid,
 	}: {
-		producerSocket: any;
-		consumerSocket: any;
+		producerSocket: Duplex;
+		consumerSocket: Duplex;
 		pid: number;
 	}) {
 		super();
 
 		logger.debug('constructor()');
 
-		this.#producerSocket = producerSocket as Duplex;
-		this.#consumerSocket = consumerSocket as Duplex;
+		this.#producerSocket = producerSocket;
+		this.#consumerSocket = consumerSocket;
 
 		// Read Channel responses/notifications from the worker.
 		this.#consumerSocket.on('data', (buffer: Buffer) => {
@@ -200,9 +197,6 @@ export class Channel extends EnhancedEventEmitter {
 		return this.#bufferBuilder;
 	}
 
-	/**
-	 * @private
-	 */
 	close(): void {
 		if (this.#closed) {
 			return;
@@ -236,9 +230,6 @@ export class Channel extends EnhancedEventEmitter {
 		} catch (error) {}
 	}
 
-	/**
-	 * @private
-	 */
 	notify(
 		event: Event,
 		bodyType?: NotificationBody,

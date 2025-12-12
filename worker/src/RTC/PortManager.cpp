@@ -5,7 +5,6 @@
 #include "DepLibUV.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "Settings.hpp"
 #include "Utils.hpp"
 #include <tuple>   // std:make_tuple()
 #include <utility> // std::piecewise_construct
@@ -47,9 +46,7 @@ namespace RTC
 
 		int err;
 		const int family = Utils::IP::GetFamily(ip);
-		struct sockaddr_storage bindAddr
-		{
-		};
+		struct sockaddr_storage bindAddr{};
 		uv_handle_t* uvHandle{ nullptr };
 		std::string protocolStr;
 		const uint8_t bitFlags = ConvertSocketFlags(flags, protocol, family);
@@ -120,6 +117,12 @@ namespace RTC
 
 				break;
 			}
+
+			// This cannot happen.
+			default:
+			{
+				MS_THROW_ERROR("unknown IP family");
+			}
 		}
 
 		// Try to bind on it.
@@ -179,7 +182,7 @@ namespace RTC
 				if (err != 0)
 				{
 					// If it failed, close the handle and check the reason.
-					uv_close(reinterpret_cast<uv_handle_t*>(uvHandle), static_cast<uv_close_cb>(onCloseUdp));
+					uv_close(uvHandle, static_cast<uv_close_cb>(onCloseUdp));
 
 					MS_THROW_ERROR(
 					  "uv_udp_bind() failed [protocol:%s, ip:'%s', port:%" PRIu16 "]: %s",
@@ -202,7 +205,7 @@ namespace RTC
 				if (err != 0)
 				{
 					// If it failed, close the handle and check the reason.
-					uv_close(reinterpret_cast<uv_handle_t*>(uvHandle), static_cast<uv_close_cb>(onCloseTcp));
+					uv_close(uvHandle, static_cast<uv_close_cb>(onCloseTcp));
 
 					MS_THROW_ERROR(
 					  "uv_tcp_bind() failed [protocol:%s, ip:'%s', port:%" PRIu16 "]: %s",
@@ -222,7 +225,7 @@ namespace RTC
 				if (err != 0)
 				{
 					// If it failed, close the handle and check the reason.
-					uv_close(reinterpret_cast<uv_handle_t*>(uvHandle), static_cast<uv_close_cb>(onCloseTcp));
+					uv_close(uvHandle, static_cast<uv_close_cb>(onCloseTcp));
 
 					MS_THROW_ERROR(
 					  "uv_listen() failed [protocol:%s, ip:'%s', port:%" PRIu16 "]: %s",
@@ -239,7 +242,7 @@ namespace RTC
 		MS_DEBUG_DEV(
 		  "bind succeeded [protocol:%s, ip:'%s', port:%" PRIu16 "]", protocolStr.c_str(), ip.c_str(), port);
 
-		return static_cast<uv_handle_t*>(uvHandle);
+		return uvHandle;
 	}
 
 	uv_handle_t* PortManager::Bind(
@@ -262,9 +265,7 @@ namespace RTC
 
 		int err;
 		const int family = Utils::IP::GetFamily(ip);
-		struct sockaddr_storage bindAddr
-		{
-		};
+		struct sockaddr_storage bindAddr{};
 		std::string protocolStr;
 
 		switch (protocol)
@@ -396,6 +397,12 @@ namespace RTC
 
 					break;
 				}
+
+				// This cannot happen.
+				default:
+				{
+					MS_THROW_ERROR("unknown IP family");
+				}
 			}
 
 			// Try to bind on it.
@@ -520,14 +527,14 @@ namespace RTC
 			{
 				case Protocol::UDP:
 				{
-					uv_close(reinterpret_cast<uv_handle_t*>(uvHandle), static_cast<uv_close_cb>(onCloseUdp));
+					uv_close(uvHandle, static_cast<uv_close_cb>(onCloseUdp));
 
 					break;
 				};
 
 				case Protocol::TCP:
 				{
-					uv_close(reinterpret_cast<uv_handle_t*>(uvHandle), static_cast<uv_close_cb>(onCloseTcp));
+					uv_close(uvHandle, static_cast<uv_close_cb>(onCloseTcp));
 
 					break;
 				}
@@ -586,7 +593,7 @@ namespace RTC
 		  attempt,
 		  numAttempts);
 
-		return static_cast<uv_handle_t*>(uvHandle);
+		return uvHandle;
 	}
 
 	void PortManager::Unbind(uint64_t hash, uint16_t port)
@@ -623,24 +630,24 @@ namespace RTC
 		}
 	}
 
-	void PortManager::Dump()
+	void PortManager::Dump(int indentation) const
 	{
-		MS_DUMP("<PortManager>");
+		MS_DUMP_CLEAN(indentation, "<PortManager>");
 
 		for (auto& kv : PortManager::mapPortRanges)
 		{
 			auto hash      = kv.first;
 			auto portRange = kv.second;
 
-			MS_DUMP("  <PortRange>");
-			MS_DUMP("    hash: %" PRIu64, hash);
-			MS_DUMP("    minPort: %" PRIu16, portRange.minPort);
-			MS_DUMP("    maxPort: %zu", portRange.minPort + portRange.ports.size() - 1);
-			MS_DUMP("    numUsedPorts: %" PRIu16, portRange.numUsedPorts);
-			MS_DUMP("  </PortRange>");
+			MS_DUMP_CLEAN(indentation + 1, "<PortRange>");
+			MS_DUMP_CLEAN(indentation + 1, "  hash: %" PRIu64, hash);
+			MS_DUMP_CLEAN(indentation + 1, "  minPort: %" PRIu16, portRange.minPort);
+			MS_DUMP_CLEAN(indentation + 1, "  maxPort: %zu", portRange.minPort + portRange.ports.size() - 1);
+			MS_DUMP_CLEAN(indentation + 1, "  numUsedPorts: %" PRIu16, portRange.numUsedPorts);
+			MS_DUMP_CLEAN(indentation + 1, "</PortRange>");
 		}
 
-		MS_DUMP("</PortManager>");
+		MS_DUMP_CLEAN(indentation, "</PortManager>");
 	}
 
 	/*
@@ -678,8 +685,8 @@ namespace RTC
 				// We want it in network order.
 				const uint64_t address = bindAddrIn->sin_addr.s_addr;
 
-				hash = static_cast<uint64_t>(minPort) << 48;
-				hash = static_cast<uint64_t>(maxPort) << 32;
+				hash |= static_cast<uint64_t>(minPort) << 48;
+				hash |= static_cast<uint64_t>(maxPort) << 32;
 				hash |= (address >> 2) << 2;
 				hash |= 0x0000; // AF_INET.
 
@@ -693,13 +700,19 @@ namespace RTC
 
 				const auto address = a[0] ^ a[1] ^ a[2] ^ a[3];
 
-				hash = static_cast<uint64_t>(minPort) << 48;
-				hash = static_cast<uint64_t>(maxPort) << 32;
+				hash |= static_cast<uint64_t>(minPort) << 48;
+				hash |= static_cast<uint64_t>(maxPort) << 32;
 				hash |= static_cast<uint64_t>(address) << 16;
 				hash |= (static_cast<uint64_t>(address) >> 2) << 2;
 				hash |= 0x0002; // AF_INET6.
 
 				break;
+			}
+
+			// This cannot happen.
+			default:
+			{
+				MS_THROW_ERROR("unknown IP family");
 			}
 		}
 

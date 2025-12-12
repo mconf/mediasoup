@@ -2,7 +2,6 @@
 #define MS_RTC_RTCP_FEEDBACK_HPP
 
 #include "common.hpp"
-#include "RTC/RTCP/FeedbackItem.hpp"
 #include "RTC/RTCP/Packet.hpp"
 #include <absl/container/flat_hash_map.h>
 
@@ -37,24 +36,24 @@ namespace RTC
 			}
 			uint32_t GetSenderSsrc() const
 			{
-				return uint32_t{ ntohl(this->header->senderSsrc) };
+				return ntohl(this->header->senderSsrc);
 			}
 			void SetSenderSsrc(uint32_t ssrc)
 			{
-				this->header->senderSsrc = uint32_t{ htonl(ssrc) };
+				this->header->senderSsrc = htonl(ssrc);
 			}
 			uint32_t GetMediaSsrc() const
 			{
-				return uint32_t{ ntohl(this->header->mediaSsrc) };
+				return ntohl(this->header->mediaSsrc);
 			}
 			void SetMediaSsrc(uint32_t ssrc)
 			{
-				this->header->mediaSsrc = uint32_t{ htonl(ssrc) };
+				this->header->mediaSsrc = htonl(ssrc);
 			}
 
 			/* Pure virtual methods inherited from Packet. */
 		public:
-			void Dump() const override;
+			void Dump(int indentation = 0) const override;
 			size_t Serialize(uint8_t* buffer) override;
 			size_t GetCount() const override
 			{
@@ -65,7 +64,7 @@ namespace RTC
 				return Packet::CommonHeaderSize + HeaderSize;
 			}
 
-		protected:
+		public:
 			explicit FeedbackPacket(CommonHeader* commonHeader);
 			FeedbackPacket(typename T::MessageType messageType, uint32_t senderSsrc, uint32_t mediaSsrc);
 			~FeedbackPacket() override;

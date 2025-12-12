@@ -22,8 +22,8 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		return std::pow(2, 24) * IceTypePreference + std::pow(2, 8) * localPreference +
-		       std::pow(2, 0) * (256 - IceComponent);
+		return (std::pow(2, 24) * IceTypePreference) + (std::pow(2, 8) * localPreference) +
+		       (std::pow(2, 0) * (256 - IceComponent));
 	}
 
 	/* Class methods. */
@@ -64,10 +64,6 @@ namespace RTC
 		{
 			MS_THROW_TYPE_ERROR("wrong listenInfos (empty array)");
 		}
-		else if (listenInfos->size() > 8)
-		{
-			MS_THROW_TYPE_ERROR("wrong listenInfos (too many entries)");
-		}
 
 		try
 		{
@@ -84,6 +80,8 @@ namespace RTC
 				{
 					announcedAddress = listenInfo->announcedAddress()->str();
 				}
+
+				const bool exposeInternalIp = listenInfo->exposeInternalIp();
 
 				RTC::Transport::SocketFlags flags;
 
@@ -127,7 +125,8 @@ namespace RTC
 						  portRangeHash);
 					}
 
-					this->udpSocketOrTcpServers.emplace_back(udpSocket, nullptr, announcedAddress);
+					this->udpSocketOrTcpServers.emplace_back(
+					  udpSocket, nullptr, announcedAddress, exposeInternalIp);
 
 					if (listenInfo->sendBufferSize() != 0)
 					{
@@ -184,7 +183,8 @@ namespace RTC
 						  portRangeHash);
 					}
 
-					this->udpSocketOrTcpServers.emplace_back(nullptr, tcpServer, announcedAddress);
+					this->udpSocketOrTcpServers.emplace_back(
+					  nullptr, tcpServer, announcedAddress, exposeInternalIp);
 
 					if (listenInfo->sendBufferSize() != 0)
 					{
@@ -269,13 +269,15 @@ namespace RTC
 		{
 			if (item.udpSocket)
 			{
-				udpSockets.emplace_back(FBS::WebRtcServer::CreateIpPortDirect(
-				  builder, item.udpSocket->GetLocalIp().c_str(), item.udpSocket->GetLocalPort()));
+				udpSockets.emplace_back(
+				  FBS::WebRtcServer::CreateIpPortDirect(
+				    builder, item.udpSocket->GetLocalIp().c_str(), item.udpSocket->GetLocalPort()));
 			}
 			else if (item.tcpServer)
 			{
-				tcpServers.emplace_back(FBS::WebRtcServer::CreateIpPortDirect(
-				  builder, item.tcpServer->GetLocalIp().c_str(), item.tcpServer->GetLocalPort()));
+				tcpServers.emplace_back(
+				  FBS::WebRtcServer::CreateIpPortDirect(
+				    builder, item.tcpServer->GetLocalIp().c_str(), item.tcpServer->GetLocalPort()));
 			}
 		}
 
@@ -295,8 +297,9 @@ namespace RTC
 			const auto& localIceUsernameFragment = kv.first;
 			const auto* webRtcTransport          = kv.second;
 
-			localIceUsernameFragments.emplace_back(FBS::WebRtcServer::CreateIceUserNameFragmentDirect(
-			  builder, localIceUsernameFragment.c_str(), webRtcTransport->id.c_str()));
+			localIceUsernameFragments.emplace_back(
+			  FBS::WebRtcServer::CreateIceUserNameFragmentDirect(
+			    builder, localIceUsernameFragment.c_str(), webRtcTransport->id.c_str()));
 		}
 
 		// Add tupleHashes.
@@ -351,6 +354,10 @@ namespace RTC
 		std::vector<RTC::IceCandidate> iceCandidates;
 		uint16_t iceLocalPreferenceDecrement{ 0 };
 
+		// Optimistic preallocation which takes into account worst case (each
+		// listening item has |exposeInternalIp| set to true).
+		iceCandidates.reserve(this->udpSocketOrTcpServers.size() * 2);
+
 		for (const auto& item : this->udpSocketOrTcpServers)
 		{
 			if (item.udpSocket && enableUdp)
@@ -372,6 +379,11 @@ namespace RTC
 				{
 					iceCandidates.emplace_back(
 					  item.udpSocket, icePriority, const_cast<std::string&>(item.announcedAddress));
+
+					if (item.exposeInternalIp)
+					{
+						iceCandidates.emplace_back(item.udpSocket, icePriority - 1000);
+					}
 				}
 			}
 			else if (item.tcpServer && enableTcp)
@@ -393,6 +405,11 @@ namespace RTC
 				{
 					iceCandidates.emplace_back(
 					  item.tcpServer, icePriority, const_cast<std::string&>(item.announcedAddress));
+
+					if (item.exposeInternalIp)
+					{
+						iceCandidates.emplace_back(item.tcpServer, icePriority - 1000);
+					}
 				}
 			}
 
